@@ -16,6 +16,20 @@ const CONFIG = {
   // ชื่อคนเขียนจดหมาย (ลงท้ายจดหมาย)
   fromName: "เค้าเอง",
 
+  // รหัสผ่านหน้าเปิดของขวัญ (ตัวเลข 4 หลัก)
+  passcode: {
+    code: "0101", // วันเกิด 1 มกราคม (0101)
+    prompt: "ใส่รหัสวันเกิด 4 หลักเพื่อเปิดของขวัญ 🎂",
+    hint: "ใบ้ให้: วันเกิดคนน่ารัก วันที่ 2 หลัก + เดือน 2 หลักนะ 💌",
+    successText: "ถูกต้องแล้ว! สุขสันต์วันเกิดนะ 🎂✨",
+    wrongMessages: [
+      "อุ๊ย ยังไม่ใช่น้า ลองนึกถึงวันเกิดคนน่ารักดูสิ 🎂",
+      "เกือบแล้ววว ใส่วันที่ 2 หลัก + เดือน 2 หลักนะ 💌",
+      "อ้าว ลืมวันเกิดตัวเองเหรอ งอนนะ 😤 ลองใหม่ๆ",
+      "แอบกระซิบให้... วันที่ 1 เดือนมกราคมจ้า 🤫✨",
+    ],
+  },
+
   // เพลงประกอบจาก YouTube (เล่นวนเฉพาะท่อนฮุก)
   // * ถ้าอยากปรับจังหวะเริ่ม/จบ แก้ตัวเลขวินาทีด้านล่างได้เลย
   // * ถ้าอยากเปลี่ยนไปใช้ไฟล์ music.mp3 แทน ให้แก้ videoId เป็น ""
@@ -437,20 +451,58 @@ const CONFIG = {
     if (isPlaying) pauseMusic(); else playMusic(false);
   });
 
-  /* ---------- Intro / Open Gift ---------- */
+  /* ---------- Intro / Birthday Passcode Lock (0101) ---------- */
   const intro = $("#intro");
-  $("#openGiftBtn").addEventListener("click", () => {
-    $("#gift").classList.add("is-open");
+  const passCfg = CONFIG.passcode || { code: "0101" };
+  const targetCode = String(passCfg.code || "0101");
+  const passMsg = $("#passcodeMsg");
+  const passDotsWrap = $("#passcodeDots");
+  const passDots = $$(".p-dot", passDotsWrap);
+  const giftEl = $("#gift");
+  const lockBadge = $("#giftLockBadge");
+
+  if (passCfg.prompt) passMsg.textContent = passCfg.prompt;
+
+  let entered = "";
+  let wrongCount = 0;
+  let unlocked = false;
+  let clearing = false;
+
+  const renderDots = () => {
+    passDots.forEach((dot, idx) => {
+      dot.classList.toggle("is-filled", idx < entered.length);
+    });
+  };
+
+  const unlockGift = () => {
+    unlocked = true;
+    passDotsWrap.classList.remove("is-error");
+    passDotsWrap.classList.add("is-success");
+    passMsg.classList.remove("is-error");
+    passMsg.classList.add("is-success");
+    passMsg.textContent = passCfg.successText || "ถูกต้องแล้ว! สุขสันต์วันเกิดนะ 🎂✨";
+
+    if (lockBadge) {
+      lockBadge.classList.add("is-unlocked");
+      $(".lock-closed", lockBadge)?.classList.add("hidden");
+      $(".lock-open", lockBadge)?.classList.remove("hidden");
+    }
+
+    // Start music synchronously inside trusted user gesture!
     playMusic(true);
     musicDock.hidden = false;
 
     setTimeout(() => {
-      fire({ particleCount: 130, spread: 88, origin: { y: 0.56 }, startVelocity: 44 });
+      giftEl.classList.add("is-open");
+      fire({ particleCount: 135, spread: 90, origin: { y: 0.52 }, startVelocity: 45 });
       fire({ particleCount: 55, angle: 60, spread: 58, origin: { x: 0, y: 0.72 } });
       fire({ particleCount: 55, angle: 120, spread: 58, origin: { x: 1, y: 0.72 } });
+    }, reduceMotion ? 0 : 280);
+
+    setTimeout(() => {
       intro.classList.add("is-leaving");
       document.body.classList.remove("is-locked");
-    }, reduceMotion ? 0 : 480);
+    }, reduceMotion ? 0 : 900);
 
     setTimeout(() => {
       intro.hidden = true;
@@ -459,7 +511,74 @@ const CONFIG = {
       } else if (useYT && wantPlay && !isPlaying) {
         toast("ถ้าเพลงยังไม่ดัง แตะปุ่มโน้ตเพลงมุมขวาบนได้เลยนะ 🎵");
       }
-    }, reduceMotion ? 50 : 1800);
+    }, reduceMotion ? 50 : 2000);
+  };
+
+  const handleWrongCode = () => {
+    clearing = true;
+    const msgs = passCfg.wrongMessages || ["อุ๊ย รหัสยังไม่ถูกน้า ลองใหม่อีกที 💌"];
+    passMsg.textContent = msgs[wrongCount % msgs.length];
+    passMsg.classList.add("is-error");
+    wrongCount++;
+
+    passDotsWrap.classList.remove("is-shaking");
+    giftEl.classList.remove("is-shaking");
+    void passDotsWrap.offsetWidth;
+    passDotsWrap.classList.add("is-error", "is-shaking");
+    giftEl.classList.add("is-shaking");
+    if (navigator.vibrate) navigator.vibrate([35, 35, 35]);
+
+    setTimeout(() => {
+      entered = "";
+      renderDots();
+      passDotsWrap.classList.remove("is-error", "is-shaking");
+      giftEl.classList.remove("is-shaking");
+      clearing = false;
+    }, 650);
+  };
+
+  const pushDigit = (d) => {
+    if (unlocked || clearing || entered.length >= targetCode.length) return;
+    entered += String(d);
+    passMsg.classList.remove("is-error");
+    renderDots();
+    if (entered.length === targetCode.length) {
+      if (entered === targetCode) unlockGift();
+      else handleWrongCode();
+    }
+  };
+
+  const popDigit = () => {
+    if (unlocked || clearing || !entered.length) return;
+    entered = entered.slice(0, -1);
+    renderDots();
+  };
+
+  $$("[data-key]", intro).forEach((btn) => {
+    btn.addEventListener("click", () => pushDigit(btn.dataset.key));
+  });
+  $("#passDelBtn")?.addEventListener("click", popDigit);
+  $("#passHintBtn")?.addEventListener("click", () => {
+    if (unlocked) return;
+    passMsg.classList.remove("is-error");
+    passMsg.textContent = passCfg.hint || "ใบ้ให้: วันเกิดคนน่ารัก วันที่ 2 หลัก + เดือน 2 หลักนะ 💌";
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (intro.hidden || unlocked) return;
+    if (/^[0-9]$/.test(e.key)) {
+      const btn = $(`[data-key="${e.key}"]`, intro);
+      if (btn) {
+        btn.classList.add("is-pressed");
+        setTimeout(() => btn.classList.remove("is-pressed"), 140);
+      }
+      pushDigit(e.key);
+    } else if (e.key === "Backspace") {
+      popDigit();
+    } else if (e.key === "Escape") {
+      entered = "";
+      renderDots();
+    }
   });
 
   /* ---------- Live Love Counter ---------- */
