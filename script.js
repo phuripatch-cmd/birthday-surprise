@@ -30,18 +30,17 @@ const CONFIG = {
     ],
   },
 
-  // เพลงประกอบจาก YouTube (เล่นวนเฉพาะท่อนฮุก)
-  // * ถ้าอยากปรับจังหวะเริ่ม/จบ แก้ตัวเลขวินาทีด้านล่างได้เลย
-  // * ถ้าอยากเปลี่ยนไปใช้ไฟล์ music.mp3 แทน ให้แก้ videoId เป็น ""
-  youtubeMusic: {
-    videoId: "I2APb8YkL_8", // Bedroom Audio - บอกรัก
-    hookStart: 87.5,        // เริ่มท่อนฮุก 1:27.5 ("ให้เป็นดอกไม้ จะเข้าใจไหม")
-    hookEnd: 126.5,         // จบท่อนฮุก 2:06.5 (หลังจบ "ฉันรักเธอ")
-    volume: 70,             // ความดัง 0 - 100
-  },
+  // ไฟล์เพลงหลัก (วางไว้โฟลเดอร์เดียวกับ index.html — ตอนนี้ตัดท่อนฮุก "เราสองสามคน" ไว้ให้แล้ว)
+  musicFile: "music.mp3?v=20261230v7",
+  musicVolume: 70, // ความดังเริ่มต้น 0 - 100
 
-  // ไฟล์เพลงสำรอง (ใช้เมื่อไม่ได้ใส่ videoId ของ YouTube)
-  musicFile: "music.mp3",
+  // (ทางเลือก) ถ้าอยากเปลี่ยนไปดึงเพลงจาก YouTube แทน ให้ใส่ videoId ด้านล่าง
+  youtubeMusic: {
+    videoId: "",
+    hookStart: 0,
+    hookEnd: 0,
+    volume: 70,
+  },
 
   // จดหมายรัก (ขึ้นบรรทัดใหม่ได้เลย)
   letter: `แฮปปี้เบิร์ดเดย์นะค้าบบบ โตขึ้นอีกปีแล้ว
@@ -202,7 +201,7 @@ const CONFIG = {
   let ytReady = false;
   let hookTimer = null;
   let seekLock = 0;
-  let currentVol = Math.min(100, Math.max(0, Number(ytCfg?.volume ?? 70)));
+  let currentVol = Math.min(100, Math.max(0, Number(CONFIG.musicVolume ?? ytCfg?.volume ?? 70)));
   let lastNonZeroVol = currentVol > 0 ? currentVol : 70;
   let ytMuted = false;
   let draggingSlider = false;
