@@ -892,12 +892,53 @@ const CONFIG = {
   reasonCard.addEventListener("click", nextReason);
   $("#reasonBtn").addEventListener("click", nextReason);
 
-  /* ---------- Birthday Cake ---------- */
+  /* ---------- Birthday Cake + Candlelight Dimming Mode ---------- */
+  const cakeSection = $("#cake");
   const cake = $("#cakeEl");
   const cakeStage = $(".cake-stage");
   const blowLabel = $("#blowLabel");
+  const dimLightsBtn = $("#dimLightsBtn");
+  const dimLightsLabel = $("#dimLightsLabel");
   const wishModal = $("#wishModal");
   let blown = false;
+  let lightsDimmed = false;
+
+  const setCandlelight = (on, shouldCenter = false) => {
+    lightsDimmed = on;
+    document.body.classList.toggle("is-candlelight", on);
+    if (dimLightsBtn) {
+      dimLightsBtn.setAttribute("aria-pressed", String(on));
+      $(".dim-ic-off", dimLightsBtn)?.classList.toggle("hidden", on);
+      $(".dim-ic-on", dimLightsBtn)?.classList.toggle("hidden", !on);
+    }
+    if (dimLightsLabel) dimLightsLabel.textContent = on ? "เปิดไฟห้อง" : "ปิดไฟเพื่ออธิษฐาน";
+    if (!blown) {
+      $("#cakeHint").textContent = on
+        ? "ปิดไฟแล้ว หลับตาอธิษฐาน แล้วกดที่เทียนเพื่อเป่าเลย 🕯️"
+        : "หลับตาอธิษฐาน แล้วกดที่เทียนเพื่อเป่าเลย 🌬️";
+    }
+    if (on && shouldCenter) {
+      cakeSection?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    }
+  };
+
+  dimLightsBtn?.addEventListener("click", () => {
+    if (blown && !lightsDimmed) {
+      // If candles were already out and user clicks dim lights, relight candles too!
+      blown = false;
+      cake.classList.remove("is-out");
+      cakeStage.classList.remove("is-out");
+      blowLabel.textContent = "เป่าเทียน";
+    }
+    setCandlelight(!lightsDimmed, !lightsDimmed);
+  });
+
+  // Automatically restore room lights if user scrolls away from the cake section
+  if ("IntersectionObserver" in window && cakeSection) {
+    new IntersectionObserver((entries) => {
+      if (lightsDimmed && !entries[0].isIntersecting) setCandlelight(false);
+    }, { threshold: 0.08 }).observe(cakeSection);
+  }
 
   const bigCelebration = () => {
     if (reduceMotion || typeof window.confetti !== "function") return;
@@ -921,7 +962,9 @@ const CONFIG = {
       cake.classList.remove("is-out");
       cakeStage.classList.remove("is-out");
       blowLabel.textContent = "เป่าเทียน";
-      $("#cakeHint").textContent = "หลับตาอธิษฐาน แล้วกดที่เทียนเพื่อเป่าเลย 🌬️";
+      $("#cakeHint").textContent = lightsDimmed
+        ? "ปิดไฟแล้ว หลับตาอธิษฐาน แล้วกดที่เทียนเพื่อเป่าเลย 🕯️"
+        : "หลับตาอธิษฐาน แล้วกดที่เทียนเพื่อเป่าเลย 🌬️";
       return;
     }
     blown = true;
@@ -929,17 +972,177 @@ const CONFIG = {
     cakeStage.classList.add("is-out");
     blowLabel.textContent = "จุดเทียนใหม่";
     $("#cakeHint").textContent = "เย้! เป่าเทียนแล้ว ขอให้สมหวังทุกอย่างนะ 🎉";
-    bigCelebration();
-    setTimeout(() => openModal(wishModal, $("#blowBtn")), reduceMotion ? 0 : 1200);
+
+    if (lightsDimmed) {
+      // Let smoke curl in the candlelight dark briefly, then turn room lights back on with confetti!
+      setTimeout(() => {
+        setCandlelight(false);
+        bigCelebration();
+      }, reduceMotion ? 0 : 520);
+      setTimeout(() => openModal(wishModal, $("#blowBtn")), reduceMotion ? 0 : 1550);
+    } else {
+      bigCelebration();
+      setTimeout(() => openModal(wishModal, $("#blowBtn")), reduceMotion ? 0 : 1200);
+    }
   };
   $$(".candle", cake).forEach((c) => c.addEventListener("click", () => !blown && blowCandles()));
   $("#blowBtn").addEventListener("click", blowCandles);
 
+  /* ---------- Rose-Gold Foil Scratch-to-Reveal Secret Coupon ---------- */
+  const couponScratchBox = $("#couponScratchBox");
+  const scratchCanvas = $("#scratchCanvas");
+  const scratchHint = $("#scratchHint");
+  const scratchSkipBtn = $("#scratchSkipBtn");
+  const couponNote = $("#couponNote");
+  let scratchInitialized = false;
+  let scratchRevealed = false;
+  let scratchCtx = null;
+  let scratching = false;
+  let lastPt = null;
+  let scratchMoves = 0;
+
+  const revealCouponFoil = () => {
+    if (scratchRevealed) return;
+    scratchRevealed = true;
+    scratchCanvas?.classList.add("is-revealed");
+    if (scratchHint) scratchHint.hidden = true;
+    if (scratchSkipBtn) scratchSkipBtn.hidden = true;
+    if (couponNote) couponNote.hidden = false;
+    if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
+    fire({ particleCount: 80, spread: 88, startVelocity: 38, origin: { y: 0.55 } });
+  };
+
+  const initScratchFoil = () => {
+    if (!scratchCanvas || scratchInitialized || scratchRevealed) return;
+    const rect = couponScratchBox.getBoundingClientRect();
+    const w = Math.max(240, Math.round(rect.width));
+    const h = Math.max(92, Math.round(rect.height));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    scratchCanvas.width = w * dpr;
+    scratchCanvas.height = h * dpr;
+    scratchCtx = scratchCanvas.getContext("2d", { willReadFrequently: true });
+    scratchCtx.scale(dpr, dpr);
+
+    // Metallic rose-gold brushed foil gradient
+    const g = scratchCtx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, "#E7AB93");
+    g.addColorStop(0.28, "#F5D4C6");
+    g.addColorStop(0.54, "#DA849B");
+    g.addColorStop(0.78, "#F2C5B4");
+    g.addColorStop(1, "#DF8D7B");
+    scratchCtx.fillStyle = g;
+    scratchCtx.fillRect(0, 0, w, h);
+
+    // Fine brushed diagonal metallic sheen
+    scratchCtx.save();
+    scratchCtx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    scratchCtx.lineWidth = 1;
+    for (let x = -h; x < w + h; x += 7) {
+      scratchCtx.beginPath();
+      scratchCtx.moveTo(x, 0);
+      scratchCtx.lineTo(x + h, h);
+      scratchCtx.stroke();
+    }
+    // Soft metallic glitter specks
+    for (let i = 0; i < 42; i++) {
+      scratchCtx.fillStyle = i % 2 ? "rgba(255,255,255,0.42)" : "rgba(255,236,220,0.32)";
+      scratchCtx.beginPath();
+      scratchCtx.arc((i * 53) % w, (i * 37) % h, (i % 3) * 0.7 + 0.8, 0, Math.PI * 2);
+      scratchCtx.fill();
+    }
+    // Inner dashed foil frame
+    scratchCtx.setLineDash([5, 5]);
+    scratchCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    scratchCtx.lineWidth = 1.4;
+    scratchCtx.strokeRect(8, 8, w - 16, h - 16);
+    scratchCtx.restore();
+
+    // Prompt text centered with iOS-safe manual left alignment
+    scratchCtx.fillStyle = "#FFFFFF";
+    scratchCtx.shadowColor = "rgba(138, 46, 72, 0.35)";
+    scratchCtx.shadowBlur = 6;
+    scratchCtx.font = '600 15px "Mali", "Prompt", sans-serif';
+    const label = "✨ ใช้นิ้วถูเพื่อขูดเปิดคูปองลับ ✨";
+    scratchCtx.textAlign = "left";
+    const tw = scratchCtx.measureText(label).width;
+    scratchCtx.fillText(label, Math.round((w - tw) / 2), Math.round(h / 2 + 5));
+    scratchCtx.shadowColor = "transparent";
+
+    scratchInitialized = true;
+  };
+
+  const getScratchPt = (e) => {
+    const r = scratchCanvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  const scratchAt = (pt) => {
+    if (!scratchCtx || scratchRevealed) return;
+    scratchCtx.save();
+    scratchCtx.globalCompositeOperation = "destination-out";
+    scratchCtx.lineCap = "round";
+    scratchCtx.lineJoin = "round";
+    scratchCtx.lineWidth = 38;
+    scratchCtx.beginPath();
+    if (lastPt) {
+      scratchCtx.moveTo(lastPt.x, lastPt.y);
+      scratchCtx.lineTo(pt.x, pt.y);
+      scratchCtx.stroke();
+    } else {
+      scratchCtx.arc(pt.x, pt.y, 19, 0, Math.PI * 2);
+      scratchCtx.fill();
+    }
+    scratchCtx.restore();
+    lastPt = pt;
+  };
+
+  const checkScratchProgress = () => {
+    if (!scratchCtx || scratchRevealed) return;
+    try {
+      const { width, height } = scratchCanvas;
+      const data = scratchCtx.getImageData(0, 0, width, height).data;
+      let cleared = 0, total = 0;
+      const step = 16;
+      for (let i = 3; i < data.length; i += 4 * step) {
+        total++;
+        if (data[i] < 40) cleared++;
+      }
+      if (total > 0 && cleared / total >= 0.42) revealCouponFoil();
+    } catch (_) {}
+  };
+
+  scratchCanvas?.addEventListener("pointerdown", (e) => {
+    if (scratchRevealed) return;
+    scratching = true;
+    lastPt = null;
+    try { scratchCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+    scratchAt(getScratchPt(e));
+  });
+  scratchCanvas?.addEventListener("pointermove", (e) => {
+    if (!scratching || scratchRevealed) return;
+    scratchAt(getScratchPt(e));
+    if (++scratchMoves % 5 === 0) checkScratchProgress();
+  });
+  const endScratch = () => {
+    if (!scratching) return;
+    scratching = false;
+    lastPt = null;
+    checkScratchProgress();
+  };
+  scratchCanvas?.addEventListener("pointerup", endScratch);
+  scratchCanvas?.addEventListener("pointercancel", endScratch);
+  scratchSkipBtn?.addEventListener("click", revealCouponFoil);
+
   $("#couponBtn").addEventListener("click", (e) => {
-    $("#coupon").hidden = false;
-    $("#couponNote").hidden = false;
     e.currentTarget.hidden = true;
-    fire({ particleCount: 75, spread: 84, startVelocity: 36, origin: { y: 0.55 } });
+    couponScratchBox.hidden = false;
+    if (reduceMotion) {
+      revealCouponFoil();
+    } else {
+      scratchHint.hidden = false;
+      scratchSkipBtn.hidden = false;
+      requestAnimationFrame(() => initScratchFoil());
+    }
   });
 
   /* ---------- Grand Finale: Hold-to-Seal Promise + Keepsake Card ---------- */
