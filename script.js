@@ -163,9 +163,15 @@ const CONFIG = {
     }
   }
 
-  /* ---------- Background Music (YouTube Chorus Loop + MP3 Fallback) ---------- */
+  /* ---------- Background Music (YouTube Chorus Loop + Volume + MP3 Fallback) ---------- */
   const audio = $("#bgm");
+  const musicDock = $("#musicDock");
   const musicBtn = $("#musicBtn");
+  const volToggleBtn = $("#volToggleBtn");
+  const volPopover = $("#volPopover");
+  const muteBtn = $("#muteBtn");
+  const volumeSlider = $("#volumeSlider");
+  const volValue = $("#volValue");
   const ytCfg = CONFIG.youtubeMusic;
   const useYT = Boolean(ytCfg && ytCfg.videoId);
   let musicMissing = false;
@@ -175,6 +181,62 @@ const CONFIG = {
   let ytReady = false;
   let hookTimer = null;
   let seekLock = 0;
+  let currentVol = Math.min(100, Math.max(0, Number(ytCfg?.volume ?? 70)));
+  let lastNonZeroVol = currentVol > 0 ? currentVol : 70;
+
+  const updateVolumeUI = (v) => {
+    volumeSlider.value = String(v);
+    volumeSlider.style.setProperty("--vol", `${v}%`);
+    volValue.textContent = `${v}%`;
+    const isMute = v === 0;
+    const isLow = v > 0 && v < 50;
+    const isHigh = v >= 50;
+    [volToggleBtn, muteBtn].forEach((btn) => {
+      $(".vol-ic-mute", btn)?.classList.toggle("hidden", !isMute);
+      $(".vol-ic-low", btn)?.classList.toggle("hidden", !isLow);
+      $(".vol-ic-high", btn)?.classList.toggle("hidden", !isHigh);
+    });
+    muteBtn.setAttribute("aria-label", isMute ? "เปิดเสียง" : "ปิดเสียง");
+  };
+
+  const applyVolume = (vol) => {
+    const v = Math.round(Math.min(100, Math.max(0, Number(vol) || 0)));
+    currentVol = v;
+    if (v > 0) lastNonZeroVol = v;
+    updateVolumeUI(v);
+    if (useYT && ytReady && ytPlayer) {
+      if (v === 0) {
+        ytPlayer.mute();
+      } else {
+        ytPlayer.unMute();
+        ytPlayer.setVolume(v);
+      }
+    } else if (!useYT) {
+      audio.muted = v === 0;
+      audio.volume = v / 100;
+    }
+  };
+  updateVolumeUI(currentVol);
+
+  const setVolPopoverOpen = (open) => {
+    volPopover.hidden = !open;
+    volToggleBtn.setAttribute("aria-expanded", String(open));
+  };
+  volToggleBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setVolPopoverOpen(volPopover.hidden);
+  });
+  volumeSlider.addEventListener("input", (e) => applyVolume(e.target.value));
+  muteBtn.addEventListener("click", () => applyVolume(currentVol === 0 ? lastNonZeroVol : 0));
+  document.addEventListener("click", (e) => {
+    if (!volPopover.hidden && !musicDock.contains(e.target)) setVolPopoverOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !volPopover.hidden) {
+      setVolPopoverOpen(false);
+      volToggleBtn.focus();
+    }
+  });
 
   const setMusicUI = (playing) => {
     isPlaying = playing;
@@ -238,10 +300,9 @@ const CONFIG = {
         events: {
           onReady: (e) => {
             ytReady = true;
-            e.target.setVolume(ytCfg.volume ?? 70);
+            applyVolume(currentVol);
             if (wantPlay) {
               seekLock = Date.now() + 1200;
-              e.target.unMute();
               e.target.seekTo(hStart, true);
               e.target.playVideo();
             }
@@ -302,8 +363,7 @@ const CONFIG = {
         const hStart = Number(ytCfg.hookStart) || 0;
         const hEnd = Number(ytCfg.hookEnd) || 0;
         const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
-        ytPlayer.unMute();
-        ytPlayer.setVolume(ytCfg.volume ?? 70);
+        applyVolume(currentVol);
         ytPlayer.playVideo();
         if (fromHookStart || cur < hStart - 0.5 || (hEnd > hStart && cur >= hEnd - 0.5)) {
           seekLock = Date.now() + 1200;
@@ -312,7 +372,7 @@ const CONFIG = {
       }
       return Promise.resolve(true);
     }
-    audio.volume = 0.6;
+    applyVolume(currentVol);
     return audio.play().then(() => true).catch((err) => {
       if (err && err.name !== "NotAllowedError") markMissing();
       return false;
@@ -345,7 +405,7 @@ const CONFIG = {
   $("#openGiftBtn").addEventListener("click", () => {
     $("#gift").classList.add("is-open");
     playMusic(true);
-    musicBtn.hidden = false;
+    musicDock.hidden = false;
 
     setTimeout(() => {
       fire({ particleCount: 130, spread: 88, origin: { y: 0.56 }, startVelocity: 44 });
