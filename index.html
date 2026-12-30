@@ -55,7 +55,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="style.css?v=20261230v10" />
+  <link rel="stylesheet" href="style.css?v=20261230v11" />
 </head>
 
 <body class="font-body text-cocoa antialiased is-locked">
@@ -68,6 +68,11 @@
     <span class="mesh-orb mesh-orb-4"></span>
   </div>
   <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- ===== Subtle 2.5px Reading Progress Hairline ===== -->
+  <div id="readProgress" class="read-progress" aria-hidden="true" hidden>
+    <span id="readProgressFill" class="read-progress-fill"></span>
+  </div>
 
   <!-- ===== Candlelight Room Dimming Backdrop ===== -->
   <div id="candleDim" class="candle-dim" aria-hidden="true"></div>
@@ -563,6 +568,14 @@
           </button>
         </div>
       </div>
+
+      <!-- Gentle Cue to Finale (Revealed after blowing candles) -->
+      <div id="finaleCue" class="finale-cue max-w-md mx-auto mt-7 text-center" hidden>
+        <a href="#finale" class="finale-cue-link">
+          <span>ยังมีเซอร์ไพรส์สุดท้ายรออยู่ข้างล่างนะ ✨</span>
+          <i data-lucide="chevron-down" class="w-4 h-4 finale-cue-arrow"></i>
+        </a>
+      </div>
     </section>
 
     <!-- Editorial Divider -->
@@ -812,6 +825,6 @@
   <!-- Libraries -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script src="script.js?v=20261230v10"></script>
+  <script src="script.js?v=20261230v11"></script>
 </body>
 </html>
