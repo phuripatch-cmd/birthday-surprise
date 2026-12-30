@@ -384,6 +384,16 @@ button { -webkit-tap-highlight-color: transparent; cursor: pointer; }
   to   { transform: scale(1.42); opacity: 0; }
 }
 .music-btn.is-missing { opacity: 0.62; }
+.yt-wrap {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  left: -9999px;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
 
 .toast {
   position: fixed;
