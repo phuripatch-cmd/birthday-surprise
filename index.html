@@ -38,7 +38,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="style.css?v=20261230v4" />
+  <link rel="stylesheet" href="style.css?v=20261230v5" />
 </head>
 
 <body class="font-body text-cocoa antialiased is-locked">
@@ -739,9 +739,42 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       SAVE KEEPSAKE MODAL (100% MOBILE-SAFE: LONG-PRESS + SHARE + DOWNLOAD)
+       ========================================================= -->
+  <div id="saveModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="save-card">
+      <button class="icon-btn absolute top-3.5 right-3.5 z-10" type="button" data-close aria-label="ปิด">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <h4 id="saveModalTitle" class="font-mali font-semibold text-[18px] text-cocoa px-9">การ์ดที่ระลึกพร้อมแล้ว</h4>
+      <p class="font-body font-light text-[12.5px] text-cocoasoft mt-1.5 leading-relaxed">
+        <strong class="font-medium text-rosedeep">กดค้างที่รูปด้านล่าง</strong> แล้วเลือก “บันทึกรูปภาพ” นะ 📸
+      </p>
+
+      <div class="save-img-wrap mt-4">
+        <img id="savedCardImg" class="saved-card-img" alt="การ์ดที่ระลึกวันเกิดสำหรับบันทึก" />
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+        <button id="shareKeepsakeBtn" type="button" class="luxe-btn !py-2.5 !px-5 !text-[0.92rem]" hidden>
+          <span class="luxe-btn-sheen" aria-hidden="true"></span>
+          <i data-lucide="share" class="w-4 h-4"></i>
+          <span>แชร์ / บันทึกลงเครื่อง</span>
+        </button>
+        <a id="downloadKeepsakeLink" class="soft-luxe-btn" download="birthday-keepsake.png" href="#">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>ดาวน์โหลดไฟล์</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Libraries -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script src="script.js?v=20261230v4"></script>
+  <script src="script.js?v=20261230v5"></script>
 </body>
 </html>
