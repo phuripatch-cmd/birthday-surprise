@@ -1150,19 +1150,49 @@ const CONFIG = {
     return lines;
   };
 
+  const isCrossOriginUrl = (u) => {
+    try {
+      const parsed = new URL(u, window.location.href);
+      return parsed.origin !== window.location.origin;
+    } catch (_) {
+      return false;
+    }
+  };
+
   const loadCanvasImage = (item) => new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
+    // Reuse already-loaded same-origin keepsakeImg if matching current photo
+    if (keepsakeImg && keepsakeImg.complete && keepsakeImg.naturalWidth > 0) {
+      const curSrc = keepsakeImg.currentSrc || keepsakeImg.src || "";
+      if (curSrc && !isCrossOriginUrl(curSrc)) {
+        return resolve(keepsakeImg);
+      }
+    }
     const sources = [item.src, item.fallback].filter(Boolean);
     let k = 0;
-    img.onload = () => resolve(img);
-    img.onerror = () => {
-      k++;
-      if (k < sources.length) img.src = sources[k];
-      else resolve(null);
+    const tryNext = () => {
+      if (k >= sources.length) return resolve(null);
+      const src = sources[k++];
+      const img = new Image();
+      if (isCrossOriginUrl(src)) img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = tryNext;
+      img.src = src;
     };
-    img.src = sources[0];
+    tryNext();
   });
+
+  const dataUrlToBlob = (dataUrl) => {
+    try {
+      const [head, body] = dataUrl.split(",");
+      const mime = (head.match(/:(.*?);/) || [])[1] || "image/png";
+      const bin = atob(body);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: mime });
+    } catch (_) {
+      return null;
+    }
+  };
 
   const parseObjPos = (posStr = "center 50%") => {
     const parts = posStr.trim().split(/\s+/);
@@ -1362,31 +1392,94 @@ const CONFIG = {
     ctx.font = 'italic 400 21px "Playfair Display", Georgia, serif';
     ctx.fillText(sealedDateStr || `${sealLabel} · ${formatThaiToday()}`, W / 2, 1244);
 
-    return new Promise((resolve) => {
-      canvas.toBlob((blob) => resolve({ blob, dataUrl: canvas.toDataURL("image/png") }), "image/png");
+    const dataUrl = canvas.toDataURL("image/png");
+    const blob = await new Promise((resolve) => {
+      if (typeof canvas.toBlob === "function") {
+        canvas.toBlob((b) => resolve(b || dataUrlToBlob(dataUrl)), "image/png");
+      } else {
+        resolve(dataUrlToBlob(dataUrl));
+      }
     });
+    return { blob, dataUrl };
   };
+
+  const saveModal = $("#saveModal");
+  const savedCardImg = $("#savedCardImg");
+  const shareKeepsakeBtn = $("#shareKeepsakeBtn");
+  const downloadKeepsakeLink = $("#downloadKeepsakeLink");
+  let lastExportFile = null;
+  let lastExportObjUrl = "";
+
+  const isMobileEnv = () =>
+    window.matchMedia("(pointer: coarse)").matches ||
+    /Android|iPhone|iPad|iPod|Mobile|Line|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+
+  shareKeepsakeBtn?.addEventListener("click", async () => {
+    if (!lastExportFile || !navigator.share) return;
+    try {
+      await navigator.share({
+        files: [lastExportFile],
+        title: `Happy Birthday ${CONFIG.partnerName}`,
+        text: "การ์ดที่ระลึกวันเกิดของเรา 🤍",
+      });
+      toast("เรียบร้อยแล้วนะ 🤍");
+    } catch (err) {
+      if (err && err.name !== "AbortError") {
+        toast("กดค้างที่รูปด้านบนแล้วเลือก “บันทึกรูปภาพ” ได้เลยนะ 📸");
+      }
+    }
+  });
 
   saveKeepsakeBtn?.addEventListener("click", async () => {
     const labelSpan = $("span:last-child", saveKeepsakeBtn);
     const orig = labelSpan?.textContent;
     saveKeepsakeBtn.disabled = true;
-    if (labelSpan) labelSpan.textContent = "กำลังสร้างภาพความละเอียดสูง…";
+    if (labelSpan) labelSpan.textContent = "กำลังสร้างรูปการ์ด…";
     try {
       const { blob, dataUrl } = await exportKeepsakePNG();
       const fileName = "birthday-keepsake.png";
-      const dlUrl = blob ? URL.createObjectURL(blob) : dataUrl;
-      const a = document.createElement("a");
-      a.href = dlUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      if (blob) setTimeout(() => URL.revokeObjectURL(dlUrl), 4000);
-      toast("บันทึกการ์ดที่ระลึกเรียบร้อยแล้วนะ 📸🤍");
-      fire({ particleCount: 50, spread: 75, startVelocity: 30, origin: originOf(saveKeepsakeBtn) });
+
+      if (lastExportObjUrl) {
+        URL.revokeObjectURL(lastExportObjUrl);
+        lastExportObjUrl = "";
+      }
+      if (blob) {
+        lastExportObjUrl = URL.createObjectURL(blob);
+        try {
+          lastExportFile = new File([blob], fileName, { type: "image/png" });
+        } catch (_) {
+          lastExportFile = null;
+        }
+      } else {
+        lastExportFile = null;
+      }
+
+      const canNativeShare = Boolean(
+        lastExportFile &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [lastExportFile] })
+      );
+
+      if (isMobileEnv()) {
+        savedCardImg.src = dataUrl;
+        downloadKeepsakeLink.href = lastExportObjUrl || dataUrl;
+        downloadKeepsakeLink.download = fileName;
+        shareKeepsakeBtn.hidden = !canNativeShare;
+        openModal(saveModal, saveKeepsakeBtn);
+        fire({ particleCount: 45, spread: 75, startVelocity: 30, origin: { y: 0.5 } });
+      } else {
+        const a = document.createElement("a");
+        a.href = lastExportObjUrl || dataUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        toast("ดาวน์โหลดการ์ดที่ระลึกเรียบร้อยแล้วนะ 📸🤍");
+        fire({ particleCount: 50, spread: 75, startVelocity: 30, origin: originOf(saveKeepsakeBtn) });
+      }
     } catch (_) {
-      toast("ขอโทษน้า สร้างรูปไม่สำเร็จ ลองแคปหน้าจอเก็บไว้แทนนะ 🤍");
+      toast("สร้างรูปไม่สำเร็จ ลองแคปหน้าจอเก็บไว้แทนนะ 🤍");
     } finally {
       saveKeepsakeBtn.disabled = false;
       if (labelSpan && orig) labelSpan.textContent = orig;
