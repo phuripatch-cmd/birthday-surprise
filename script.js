@@ -30,11 +30,18 @@ const CONFIG = {
     ],
   },
 
-  // ไฟล์เพลงหลัก (วางไว้โฟลเดอร์เดียวกับ index.html — ตอนนี้ตัดท่อนฮุก "เราสองสามคน" ไว้ให้แล้ว)
-  musicFile: "music.mp3?v=20261230v7",
-  musicVolume: 70, // ความดังเริ่มต้น 0 - 100
+  // เพลย์ลิสต์เพลงประกอบ (เล่นท่อนฮุกต่อกัน พร้อมค่อยๆ Fade ลงทีละนิดก่อนเปลี่ยนเพลง)
+  playlist: [
+    { src: "music.mp3?v=20261230v8", title: "เราสองสามคน – อัสนี-วสันต์" },
+    { src: "music2.mp3?v=20261230v8", title: "บอกรัก – Bedroom Audio" },
+  ],
+  musicVolume: 70,    // ความดังเริ่มต้น 0 - 100
+  musicFadeOut: 3.2,  // ค่อยๆ เบาเสียงลงท้ายเพลง (วินาที)
+  musicFadeIn: 1.6,   // ค่อยๆ เร่งเสียงขึ้นเมื่อเริ่มเพลงถัดไป (วินาที)
+  musicOverlap: 1.2,  // ซ้อนปลายเพลงเบาๆ ให้เนียนหู (วินาที)
 
-  // (ทางเลือก) ถ้าอยากเปลี่ยนไปดึงเพลงจาก YouTube แทน ให้ใส่ videoId ด้านล่าง
+  // (ทางเลือกสำรอง) หากอยากใช้ไฟล์เดียวหรือ YouTube ให้แก้ด้านล่าง
+  musicFile: "music.mp3?v=20261230v8",
   youtubeMusic: {
     videoId: "",
     hookStart: 0,
@@ -183,7 +190,7 @@ const CONFIG = {
     }
   }
 
-  /* ---------- Background Music (YouTube Chorus Loop + Volume + MP3 Fallback) ---------- */
+  /* ---------- Background Music (Smooth-Fade Playlist via Web Audio + Audio Fallback) ---------- */
   const audio = $("#bgm");
   const musicDock = $("#musicDock");
   const musicBtn = $("#musicBtn");
@@ -194,6 +201,13 @@ const CONFIG = {
   const volValue = $("#volValue");
   const ytCfg = CONFIG.youtubeMusic;
   const useYT = Boolean(ytCfg && ytCfg.videoId);
+  const playlist = (Array.isArray(CONFIG.playlist) && CONFIG.playlist.length)
+    ? CONFIG.playlist
+    : [{ src: CONFIG.musicFile, title: "Background Music" }];
+  const FADE_OUT = Math.max(0.5, Number(CONFIG.musicFadeOut ?? 3.2));
+  const FADE_IN = Math.max(0.3, Number(CONFIG.musicFadeIn ?? 1.6));
+  const OVERLAP = Math.min(FADE_OUT - 0.3, Math.max(0, Number(CONFIG.musicOverlap ?? 1.2)));
+
   let musicMissing = false;
   let isPlaying = false;
   let wantPlay = false;
@@ -205,6 +219,87 @@ const CONFIG = {
   let lastNonZeroVol = currentVol > 0 ? currentVol : 70;
   let ytMuted = false;
   let draggingSlider = false;
+
+  // Web Audio smooth-crossfade playlist state (works on HTTP/GitHub Pages + iOS Safari!)
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const canWebAudio = Boolean(!useYT && AudioCtx && window.location.protocol.startsWith("http"));
+  let useWebAudio = canWebAudio;
+  let audioCtx = null;
+  let masterGain = null;
+  const rawBuffers = new Map();     // idx -> Promise<ArrayBuffer>
+  const decodedBuffers = new Map(); // idx -> AudioBuffer
+  let activeNodes = [];             // currently sounding { src, gain, idx, startedAt, offset, duration }
+  let activeIdx = 0;
+  let pausedAt = 0;
+  let nextTrackTimer = null;
+  let playSession = 0;
+
+  // Fallback HTMLAudio playlist state (for file:// local open)
+  let fbIdx = 0;
+  let fbFadeTimer = null;
+  let fbTransitioning = false;
+
+  // Smooth S-curve (equal-power cosine) for ultra-natural fade-out / fade-in
+  const makeFadeCurve = (from, to, steps = 64) => {
+    const curve = new Float32Array(steps);
+    for (let i = 0; i < steps; i++) {
+      const x = i / (steps - 1);
+      const ease = 0.5 - 0.5 * Math.cos(Math.PI * x);
+      curve[i] = Math.max(0.0001, from + (to - from) * ease);
+    }
+    return curve;
+  };
+  const FADE_OUT_CURVE = makeFadeCurve(1, 0.0001);
+  const FADE_IN_CURVE = makeFadeCurve(0.0001, 1);
+
+  // Pre-fetch MP3 binary data while user is on passcode lock screen
+  const prefetchTrackRaw = (idx) => {
+    if (!canWebAudio || rawBuffers.has(idx)) return rawBuffers.get(idx);
+    const p = fetch(playlist[idx].src)
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+      .catch(() => null);
+    rawBuffers.set(idx, p);
+    return p;
+  };
+  if (canWebAudio) {
+    playlist.forEach((_, i) => prefetchTrackRaw(i));
+  }
+
+  const ensureAudioCtx = () => {
+    if (!audioCtx && AudioCtx) {
+      audioCtx = new AudioCtx();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = currentVol / 100;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    // 1-sample silent unlock for iOS Safari Web Audio
+    if (audioCtx) {
+      try {
+        const silent = audioCtx.createBuffer(1, 1, 22050);
+        const s = audioCtx.createBufferSource();
+        s.buffer = silent;
+        s.connect(audioCtx.destination);
+        s.start(0);
+      } catch (_) {}
+    }
+    return audioCtx;
+  };
+
+  const getDecodedTrack = async (idx) => {
+    if (decodedBuffers.has(idx)) return decodedBuffers.get(idx);
+    const raw = await prefetchTrackRaw(idx);
+    if (!raw || !audioCtx) return null;
+    try {
+      const buf = await audioCtx.decodeAudioData(raw.slice(0));
+      decodedBuffers.set(idx, buf);
+      return buf;
+    } catch (_) {
+      return null;
+    }
+  };
 
   const updateVolumeUI = (v) => {
     volumeSlider.value = String(v);
@@ -239,9 +334,14 @@ const CONFIG = {
           ytPlayer.setVolume(v);
         }
       } catch (_) { /* player not ready */ }
+    } else if (useWebAudio && masterGain && audioCtx) {
+      const target = v / 100;
+      const now = audioCtx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(target, now, 0.03);
     } else if (!useYT) {
       audio.muted = v === 0;
-      audio.volume = v / 100;
+      if (!fbTransitioning) audio.volume = v / 100;
     }
   };
 
@@ -293,7 +393,9 @@ const CONFIG = {
     musicBtn.classList.toggle("is-playing", playing);
     $(".music-icon-play", musicBtn).classList.toggle("hidden", playing);
     $(".music-icon-pause", musicBtn).classList.toggle("hidden", !playing);
-    musicBtn.setAttribute("aria-label", playing ? "หยุดเพลง" : "เปิดเพลง");
+    const trackTitle = playlist[activeIdx]?.title || "";
+    musicBtn.setAttribute("aria-label", playing ? `หยุดเพลง (${trackTitle})` : `เปิดเพลง (${trackTitle})`);
+    musicBtn.title = trackTitle;
   };
   const markMissing = () => {
     musicMissing = true;
@@ -322,6 +424,116 @@ const CONFIG = {
         ytPlayer.seekTo(hStart, true);
       }
     }, 200);
+  };
+
+  const stopAllWebAudio = (fadeSec = 0.16) => {
+    clearTimeout(nextTrackTimer);
+    nextTrackTimer = null;
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const toStop = activeNodes.slice();
+    activeNodes = [];
+    toStop.forEach((node) => {
+      try {
+        node.gain.gain.cancelScheduledValues(now);
+        const curG = Math.max(0.0001, node.gain.gain.value);
+        node.gain.gain.setValueAtTime(curG, now);
+        node.gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        node.src.stop(now + fadeSec + 0.03);
+      } catch (_) {}
+    });
+  };
+
+  const startWebAudioTrack = async (idx, offset = 0, fadeInSec = FADE_IN, sessionId = playSession) => {
+    if (!wantPlay || sessionId !== playSession) return false;
+    const buf = await getDecodedTrack(idx);
+    if (!wantPlay || sessionId !== playSession) return false;
+    if (!buf) {
+      // Fallback to HTMLAudio if Web Audio fetch/decode failed
+      useWebAudio = false;
+      return startFallbackAudio(idx);
+    }
+
+    const safeOffset = (offset >= 0 && offset < buf.duration - 0.5) ? offset : 0;
+    const rem = buf.duration - safeOffset;
+    const fadeOutDur = Math.min(FADE_OUT, Math.max(0.6, rem * 0.35));
+    const fadeInDur = Math.min(fadeInSec, Math.max(0.2, rem * 0.25));
+    const overlapDur = playlist.length > 1 ? Math.min(OVERLAP, fadeOutDur - 0.3) : Math.min(0.8, fadeOutDur - 0.3);
+
+    const now = audioCtx.currentTime;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const gain = audioCtx.createGain();
+    src.connect(gain);
+    gain.connect(masterGain);
+
+    // Smooth S-curve fade-in (no overlapping setValueAtTime for Safari Web Audio safety)
+    gain.gain.setValueCurveAtTime(FADE_IN_CURVE, now, fadeInDur);
+
+    // Smooth S-curve fade-out at end of chorus before switching track
+    const fadeOutStart = now + Math.max(fadeInDur + 0.08, rem - fadeOutDur);
+    gain.gain.setValueCurveAtTime(FADE_OUT_CURVE, fadeOutStart, fadeOutDur);
+
+    src.start(now, safeOffset);
+    src.stop(fadeOutStart + fadeOutDur + 0.06);
+
+    const entry = { src, gain, idx, startedAt: now, offset: safeOffset, duration: buf.duration };
+    activeNodes.push(entry);
+    activeIdx = idx;
+    setMusicUI(true);
+
+    src.onended = () => {
+      activeNodes = activeNodes.filter((n) => n !== entry);
+    };
+
+    // Pre-decode next track in background so transition has 0ms lag
+    const nextIdx = (idx + 1) % playlist.length;
+    getDecodedTrack(nextIdx);
+
+    // Schedule next track to gently crossfade in near the end of fade-out
+    const delayMs = Math.max(200, (fadeOutStart + fadeOutDur - overlapDur - now) * 1000);
+    clearTimeout(nextTrackTimer);
+    nextTrackTimer = setTimeout(() => {
+      if (wantPlay && sessionId === playSession) {
+        startWebAudioTrack(nextIdx, 0, FADE_IN, sessionId);
+      }
+    }, delayMs);
+
+    return true;
+  };
+
+  // Fallback HTML5 <audio> playlist with smooth volume fade-out -> fade-in
+  const fadeAudioEl = (from, to, ms, onDone) => {
+    clearInterval(fbFadeTimer);
+    const t0 = performance.now();
+    fbFadeTimer = setInterval(() => {
+      const p = Math.min(1, (performance.now() - t0) / ms);
+      const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+      audio.volume = Math.min(1, Math.max(0, from + (to - from) * ease));
+      if (p >= 1) {
+        clearInterval(fbFadeTimer);
+        fbFadeTimer = null;
+        if (onDone) onDone();
+      }
+    }, 40);
+  };
+
+  const startFallbackAudio = (idx) => {
+    fbIdx = idx % playlist.length;
+    activeIdx = fbIdx;
+    fbTransitioning = false;
+    audio.loop = playlist.length === 1;
+    audio.src = playlist[fbIdx].src;
+    audio.muted = currentVol === 0;
+    audio.volume = 0;
+    return audio.play().then(() => {
+      setMusicUI(true);
+      fadeAudioEl(0, currentVol / 100, FADE_IN * 1000);
+      return true;
+    }).catch((err) => {
+      if (err && err.name !== "NotAllowedError") markMissing();
+      return false;
+    });
   };
 
   if (useYT) {
@@ -405,13 +617,30 @@ const CONFIG = {
       document.head.appendChild(tag);
     }
   } else {
-    audio.src = CONFIG.musicFile;
-    audio.addEventListener("error", markMissing);
-    audio.addEventListener("play", () => setMusicUI(true));
-    audio.addEventListener("pause", () => setMusicUI(false));
+    audio.loop = playlist.length === 1;
+    audio.addEventListener("error", () => { if (!useWebAudio) markMissing(); });
+    audio.addEventListener("play", () => { if (!useWebAudio) setMusicUI(true); });
+    audio.addEventListener("pause", () => { if (!useWebAudio && !fbTransitioning) setMusicUI(false); });
+    audio.addEventListener("timeupdate", () => {
+      if (useWebAudio || playlist.length < 2 || fbTransitioning || audio.paused) return;
+      if (isFinite(audio.duration) && audio.duration > FADE_OUT + 1) {
+        const rem = audio.duration - audio.currentTime;
+        if (rem <= FADE_OUT) {
+          fbTransitioning = true;
+          fadeAudioEl(audio.volume, 0, Math.max(400, rem * 950), () => {
+            if (wantPlay) startFallbackAudio((fbIdx + 1) % playlist.length);
+          });
+        }
+      }
+    });
+    audio.addEventListener("ended", () => {
+      if (!useWebAudio && wantPlay && !fbTransitioning) {
+        startFallbackAudio((fbIdx + 1) % playlist.length);
+      }
+    });
   }
 
-  const playMusic = (fromHookStart = false) => {
+  const playMusic = (fromStart = false) => {
     if (musicMissing) return Promise.resolve(false);
     wantPlay = true;
     if (useYT) {
@@ -421,7 +650,7 @@ const CONFIG = {
         const st = typeof ytPlayer.getPlayerState === "function" ? ytPlayer.getPlayerState() : -1;
         const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
         syncPlayerVolume(currentVol, currentVol > 0);
-        if (st !== -1 && (fromHookStart || cur < hStart - 0.5 || (hEnd > hStart && cur >= hEnd - 0.5))) {
+        if (st !== -1 && (fromStart || cur < hStart - 0.5 || (hEnd > hStart && cur >= hEnd - 0.5))) {
           seekLock = Date.now() + 1200;
           ytPlayer.seekTo(hStart, true);
         }
@@ -429,7 +658,19 @@ const CONFIG = {
       }
       return Promise.resolve(true);
     }
-    applyVolume(currentVol);
+    if (useWebAudio) {
+      ensureAudioCtx();
+      syncPlayerVolume(currentVol);
+      playSession++;
+      const startIdx = fromStart ? 0 : activeIdx;
+      const startOff = fromStart ? 0 : pausedAt;
+      const fadeDur = fromStart ? 0.8 : 0.35;
+      stopAllWebAudio(0.1);
+      return startWebAudioTrack(startIdx, startOff, fadeDur, playSession);
+    }
+    if (!audio.src || fromStart) return startFallbackAudio(0);
+    audio.muted = currentVol === 0;
+    audio.volume = currentVol / 100;
     return audio.play().then(() => true).catch((err) => {
       if (err && err.name !== "NotAllowedError") markMissing();
       return false;
@@ -442,7 +683,18 @@ const CONFIG = {
       if (ytReady && ytPlayer) ytPlayer.pauseVideo();
       setMusicUI(false);
       stopHookLoop();
+    } else if (useWebAudio) {
+      playSession++;
+      const cur = activeNodes[activeNodes.length - 1];
+      if (cur && audioCtx) {
+        activeIdx = cur.idx;
+        pausedAt = (cur.offset + (audioCtx.currentTime - cur.startedAt)) % cur.duration;
+      }
+      stopAllWebAudio(0.2);
+      setMusicUI(false);
     } else {
+      clearInterval(fbFadeTimer);
+      fbTransitioning = false;
       audio.pause();
     }
   };
