@@ -16,7 +16,17 @@ const CONFIG = {
   // ชื่อคนเขียนจดหมาย (ลงท้ายจดหมาย)
   fromName: "เค้าเอง",
 
-  // ไฟล์เพลง (วางไว้โฟลเดอร์เดียวกับ index.html)
+  // เพลงประกอบจาก YouTube (เล่นวนเฉพาะท่อนฮุก)
+  // * ถ้าอยากปรับจังหวะเริ่ม/จบ แก้ตัวเลขวินาทีด้านล่างได้เลย
+  // * ถ้าอยากเปลี่ยนไปใช้ไฟล์ music.mp3 แทน ให้แก้ videoId เป็น ""
+  youtubeMusic: {
+    videoId: "I2APb8YkL_8", // Bedroom Audio - บอกรัก
+    hookStart: 87.5,        // เริ่มท่อนฮุก 1:27.5 ("ให้เป็นดอกไม้ จะเข้าใจไหม")
+    hookEnd: 126.5,         // จบท่อนฮุก 2:06.5 (หลังจบ "ฉันรักเธอ")
+    volume: 70,             // ความดัง 0 - 100
+  },
+
+  // ไฟล์เพลงสำรอง (ใช้เมื่อไม่ได้ใส่ videoId ของ YouTube)
   musicFile: "music.mp3",
 
   // จดหมายรัก (ขึ้นบรรทัดใหม่ได้เลย)
@@ -153,13 +163,21 @@ const CONFIG = {
     }
   }
 
-  /* ---------- Background Music ---------- */
+  /* ---------- Background Music (YouTube Chorus Loop + MP3 Fallback) ---------- */
   const audio = $("#bgm");
   const musicBtn = $("#musicBtn");
+  const ytCfg = CONFIG.youtubeMusic;
+  const useYT = Boolean(ytCfg && ytCfg.videoId);
   let musicMissing = false;
-  audio.src = CONFIG.musicFile;
+  let isPlaying = false;
+  let wantPlay = false;
+  let ytPlayer = null;
+  let ytReady = false;
+  let hookTimer = null;
+  let seekLock = 0;
 
   const setMusicUI = (playing) => {
+    isPlaying = playing;
     musicBtn.classList.toggle("is-playing", playing);
     $(".music-icon-play", musicBtn).classList.toggle("hidden", playing);
     $(".music-icon-pause", musicBtn).classList.toggle("hidden", !playing);
@@ -170,31 +188,163 @@ const CONFIG = {
     musicBtn.classList.add("is-missing");
     setMusicUI(false);
   };
-  audio.addEventListener("error", markMissing);
-  audio.addEventListener("play", () => setMusicUI(true));
-  audio.addEventListener("pause", () => setMusicUI(false));
 
-  const playMusic = () => {
+  const stopHookLoop = () => {
+    if (hookTimer) {
+      clearInterval(hookTimer);
+      hookTimer = null;
+    }
+  };
+  const startHookLoop = () => {
+    stopHookLoop();
+    if (!useYT || !ytPlayer) return;
+    const hStart = Number(ytCfg.hookStart) || 0;
+    const hEnd = Number(ytCfg.hookEnd) || 0;
+    if (hEnd <= hStart) return;
+    hookTimer = setInterval(() => {
+      if (!ytReady || !ytPlayer || !isPlaying) return;
+      if (Date.now() < seekLock) return;
+      const t = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+      if (t >= hEnd || t < hStart - 1.2) {
+        seekLock = Date.now() + 1200;
+        ytPlayer.seekTo(hStart, true);
+      }
+    }, 200);
+  };
+
+  if (useYT) {
+    const initYTPlayer = () => {
+      if (ytPlayer || !window.YT || !window.YT.Player) return;
+      const hStart = Number(ytCfg.hookStart) || 0;
+      const vars = {
+        autoplay: 0,
+        controls: 0,
+        disablekb: 1,
+        fs: 0,
+        iv_load_policy: 3,
+        modestbranding: 1,
+        playsinline: 1,
+        rel: 0,
+        start: Math.floor(hStart),
+      };
+      if (window.location.protocol.startsWith("http")) {
+        vars.origin = window.location.origin;
+      }
+      ytPlayer = new window.YT.Player("ytPlayer", {
+        height: "1",
+        width: "1",
+        videoId: ytCfg.videoId,
+        playerVars: vars,
+        events: {
+          onReady: (e) => {
+            ytReady = true;
+            e.target.setVolume(ytCfg.volume ?? 70);
+            if (wantPlay) {
+              seekLock = Date.now() + 1200;
+              e.target.unMute();
+              e.target.seekTo(hStart, true);
+              e.target.playVideo();
+            }
+          },
+          onStateChange: (e) => {
+            const S = window.YT.PlayerState;
+            if (e.data === S.PLAYING) {
+              setMusicUI(true);
+              startHookLoop();
+            } else if (e.data === S.PAUSED) {
+              setMusicUI(false);
+              stopHookLoop();
+            } else if (e.data === S.ENDED) {
+              if (wantPlay) {
+                seekLock = Date.now() + 1200;
+                e.target.seekTo(hStart, true);
+                e.target.playVideo();
+              } else {
+                setMusicUI(false);
+                stopHookLoop();
+              }
+            }
+          },
+          onError: () => {
+            stopHookLoop();
+            markMissing();
+          },
+        },
+      });
+    };
+
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevReady === "function") prevReady();
+      initYTPlayer();
+    };
+    if (window.YT && window.YT.Player) {
+      initYTPlayer();
+    } else {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      tag.async = true;
+      tag.onerror = markMissing;
+      document.head.appendChild(tag);
+    }
+  } else {
+    audio.src = CONFIG.musicFile;
+    audio.addEventListener("error", markMissing);
+    audio.addEventListener("play", () => setMusicUI(true));
+    audio.addEventListener("pause", () => setMusicUI(false));
+  }
+
+  const playMusic = (fromHookStart = false) => {
     if (musicMissing) return Promise.resolve(false);
+    wantPlay = true;
+    if (useYT) {
+      if (ytReady && ytPlayer) {
+        const hStart = Number(ytCfg.hookStart) || 0;
+        const hEnd = Number(ytCfg.hookEnd) || 0;
+        const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+        ytPlayer.unMute();
+        ytPlayer.setVolume(ytCfg.volume ?? 70);
+        ytPlayer.playVideo();
+        if (fromHookStart || cur < hStart - 0.5 || (hEnd > hStart && cur >= hEnd - 0.5)) {
+          seekLock = Date.now() + 1200;
+          ytPlayer.seekTo(hStart, true);
+        }
+      }
+      return Promise.resolve(true);
+    }
     audio.volume = 0.6;
     return audio.play().then(() => true).catch((err) => {
       if (err && err.name !== "NotAllowedError") markMissing();
       return false;
     });
   };
+
+  const pauseMusic = () => {
+    wantPlay = false;
+    if (useYT) {
+      if (ytReady && ytPlayer) ytPlayer.pauseVideo();
+      setMusicUI(false);
+      stopHookLoop();
+    } else {
+      audio.pause();
+    }
+  };
+
   musicBtn.addEventListener("click", () => {
     if (musicMissing) {
-      toast("ยังไม่มีเพลงน้า ใส่ไฟล์ music.mp3 ไว้ข้างๆ index.html ก่อนนะ 🎵");
+      toast(useYT
+        ? "โหลดเพลงจาก YouTube ไม่ได้ ลองเช็กอินเทอร์เน็ตแล้วแตะใหม่นะ 🎵"
+        : "ยังไม่มีเพลงน้า ใส่ไฟล์ music.mp3 ไว้ข้างๆ index.html ก่อนนะ 🎵");
       return;
     }
-    if (audio.paused) playMusic(); else audio.pause();
+    if (isPlaying) pauseMusic(); else playMusic(false);
   });
 
   /* ---------- Intro / Open Gift ---------- */
   const intro = $("#intro");
   $("#openGiftBtn").addEventListener("click", () => {
     $("#gift").classList.add("is-open");
-    playMusic();
+    playMusic(true);
     musicBtn.hidden = false;
 
     setTimeout(() => {
@@ -207,8 +357,12 @@ const CONFIG = {
 
     setTimeout(() => {
       intro.hidden = true;
-      if (musicMissing) toast("ยังไม่ได้ใส่เพลงนะ เพิ่ม music.mp3 ได้ภายหลังเลย 🎵");
-    }, reduceMotion ? 50 : 1450);
+      if (musicMissing && !useYT) {
+        toast("ยังไม่ได้ใส่เพลงนะ เพิ่ม music.mp3 ได้ภายหลังเลย 🎵");
+      } else if (useYT && wantPlay && !isPlaying) {
+        toast("ถ้าเพลงยังไม่ดัง แตะปุ่มโน้ตเพลงมุมขวาบนได้เลยนะ 🎵");
+      }
+    }, reduceMotion ? 50 : 1800);
   });
 
   /* ---------- Live Love Counter ---------- */
