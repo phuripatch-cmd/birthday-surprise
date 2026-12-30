@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFF8F4" />
+  <title>สุขสันต์วันเกิดนะ 🎂</title>
+
+  <!-- Google Fonts: Playfair Display (Editorial Serif), Mali (Warm Display), Prompt (Clean Thai Body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Prompt:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FFF9F5',
+            ivory: '#FFFDFB',
+            blush: '#FDE2E4',
+            petal: '#F8D4DA',
+            rosegold: '#E29578',
+            dusty: '#D4728C',
+            rosedeep: '#A4465F',
+            cocoa: '#4A3531',
+            cocoasoft: '#735B56',
+          },
+          fontFamily: {
+            mali: ['Mali', 'Prompt', 'sans-serif'],
+            body: ['Prompt', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body class="font-body text-cocoa antialiased is-locked">
+
+  <!-- ===== Soft Animated Mesh Backdrop & Subtle Magazine Grain ===== -->
+  <div class="mesh-bg" aria-hidden="true">
+    <span class="mesh-orb mesh-orb-1"></span>
+    <span class="mesh-orb mesh-orb-2"></span>
+    <span class="mesh-orb mesh-orb-3"></span>
+    <span class="mesh-orb mesh-orb-4"></span>
+  </div>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- ===== Ambient Floating Hearts & Sparkles ===== -->
+  <div id="ambient" class="ambient" aria-hidden="true"></div>
+
+  <!-- ===== Background Music ===== -->
+  <audio id="bgm" loop preload="none"></audio>
+
+  <!-- ===== Floating Music Control ===== -->
+  <button id="musicBtn" class="music-btn glass-pill" type="button" aria-label="เปิดเพลง" hidden>
+    <span class="music-icon-play"><i data-lucide="music"></i></span>
+    <span class="music-icon-pause hidden"><i data-lucide="pause"></i></span>
+    <span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+  </button>
+
+  <!-- ===== Toast Notification ===== -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- =========================================================
+       1) INTRO OVERLAY — EDITORIAL KEEPSAKE LOCK SCREEN
+       ========================================================= -->
+  <div id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="intro-frame">
+      <div class="intro-inner">
+        <p class="intro-kicker font-serif italic">A Private Birthday Edition</p>
+
+        <!-- Tactile Luxury Ribbon Gift Box -->
+        <div class="gift-stage" aria-hidden="true">
+          <div class="gift-halo"></div>
+          <div class="gift" id="gift">
+            <div class="gift-sparkles">
+              <span class="sp sp-1">✦</span>
+              <span class="sp sp-2">✧</span>
+              <span class="sp sp-3">✦</span>
+            </div>
+            <div class="gift-lid">
+              <div class="gift-bow">
+                <span class="bow-loop bow-left"></span>
+                <span class="bow-loop bow-right"></span>
+                <span class="bow-knot"></span>
+              </div>
+            </div>
+            <div class="gift-body">
+              <span class="gift-tag font-serif italic">for you</span>
+            </div>
+            <div class="gift-shadow"></div>
+          </div>
+        </div>
+
+        <h1 id="introTitle" class="font-mali font-semibold text-[22px] sm:text-[26px] text-cocoa mt-9 leading-snug tracking-tight">
+          สำหรับ <span class="text-dusty" data-name></span> <span class="whitespace-nowrap">โดยเฉพาะ ✨</span>
+        </h1>
+        <p class="font-body font-light text-cocoasoft mt-3 text-[14.5px] leading-relaxed max-w-[260px] mx-auto">
+          เปิดเสียงเบาๆ ไว้ด้วยนะ<br />มีเรื่องราวเล็กๆ ซ่อนอยู่ในนี้
+        </p>
+
+        <button id="openGiftBtn" type="button" class="luxe-btn mt-9">
+          <span class="luxe-btn-sheen" aria-hidden="true"></span>
+          <i data-lucide="gift" class="w-[18px] h-[18px]"></i>
+          <span>กดเปิดของขวัญ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN EDITORIAL FLOW
+       ========================================================= -->
+  <main id="main" class="relative z-10">
+
+    <!-- 2) HERO — ROMANTIC MAGAZINE COVER + LIVE COUNTER -->
+    <section class="hero-section min-h-[100svh] flex flex-col items-center justify-between px-6 pt-16 sm:pt-12 pb-12 text-center">
+
+      <!-- Subtle Editorial Masthead (centered so top-right music pill never overlaps) -->
+      <header class="masthead w-full max-w-md flex items-center justify-center gap-3 text-[11px] tracking-[0.14em] text-cocoasoft/85 reveal">
+        <span class="masthead-rule" aria-hidden="true"></span>
+        <span class="font-serif italic tracking-normal text-[13.5px] text-rosedeep whitespace-nowrap">Keepsake Edition</span>
+        <span class="text-dusty/50" aria-hidden="true">·</span>
+        <span class="font-body font-normal whitespace-nowrap" data-birthday></span>
+        <span class="masthead-rule" aria-hidden="true"></span>
+      </header>
+
+      <!-- Cover Display Typography -->
+      <div class="my-auto py-12 w-full max-w-md flex flex-col items-center">
+        <div class="reveal" style="--d:60ms">
+          <p class="font-serif italic text-[32px] sm:text-[42px] text-rosegold-ink leading-none tracking-tight">
+            Happy Birthday,
+          </p>
+          <h2 class="hero-name font-mali font-bold text-[40px] sm:text-[64px] leading-[1.35] pt-2 pb-1">
+            <span data-name></span>
+          </h2>
+          <p class="font-body font-light text-[15px] sm:text-[16px] text-cocoasoft leading-[1.9] mt-5 max-w-[290px] sm:max-w-sm mx-auto">
+            วันนี้เป็นวันพิเศษของเธอทั้งวันเลยนะ<br />
+            ขอให้ทุกวินาทีอบอุ่นเหมือนเดิมเสมอ 🎂
+          </p>
+        </div>
+
+        <!-- Ethereal Glass Live Love Counter -->
+        <div class="glass-card counter-card w-full mt-11 px-5 py-7 sm:px-7 sm:py-8 reveal" style="--d:160ms">
+          <div class="flex items-center justify-center gap-3 mb-5">
+            <span class="hairline-short" aria-hidden="true"></span>
+            <p class="font-mali font-medium text-[15px] text-cocoa/90">เราอยู่ด้วยกันมาแล้ว</p>
+            <span class="hairline-short" aria-hidden="true"></span>
+          </div>
+
+          <div class="counter-grid" id="counter">
+            <div class="count-cell">
+              <span class="count-num font-serif" id="cDays">0</span>
+              <span class="count-label">วัน</span>
+            </div>
+            <div class="count-cell">
+              <span class="count-num font-serif" id="cHours">00</span>
+              <span class="count-label">ชั่วโมง</span>
+            </div>
+            <div class="count-cell">
+              <span class="count-num font-serif" id="cMins">00</span>
+              <span class="count-label">นาที</span>
+            </div>
+            <div class="count-cell">
+              <span class="count-num font-serif" id="cSecs">00</span>
+              <span class="count-label">วินาที</span>
+            </div>
+          </div>
+
+          <p class="font-body font-light text-[13px] text-cocoasoft/85 mt-6 leading-relaxed">
+            ตั้งแต่ <span class="font-normal text-rosedeep" data-anniversary></span> และจะนับต่อไปเรื่อยๆ 🤍
+          </p>
+        </div>
+      </div>
+
+      <!-- Delicate Scroll Cue -->
+      <a href="#gallery" class="scroll-cue reveal" style="--d:260ms">
+        <span class="font-body font-light text-[12.5px] tracking-wide">ค่อยๆ เลื่อนอ่านต่อนะ</span>
+        <span class="scroll-cue-line" aria-hidden="true"></span>
+      </a>
+    </section>
+
+    <!-- Editorial Divider -->
+    <div class="chapter-divider reveal" aria-hidden="true">
+      <span></span><i>✦</i><span></span>
+    </div>
+
+    <!-- 3) MEMORY GALLERY — POLAROID EDITORIAL SPREAD -->
+    <section id="gallery" class="editorial-section">
+      <div class="px-6 max-w-xl mx-auto text-center reveal">
+        <p class="section-script font-serif italic">Our Little Memories</p>
+        <h3 class="section-title font-mali">ความทรงจำของเรา</h3>
+        <p class="section-sub">
+          เก็บทุกช่วงเวลาน่ารักๆ ไว้ในนี้ แตะที่รูปเพื่อเปิดดูแบบเต็มๆ ได้เลย
+        </p>
+      </div>
+
+      <div id="galleryTrack" class="gallery-track mt-12 reveal" style="--d:100ms"></div>
+
+      <!-- Mobile Swipe Dots & Cue -->
+      <div class="md:hidden mt-6 flex flex-col items-center gap-3 reveal" style="--d:150ms">
+        <div id="galleryDots" class="gallery-dots" aria-hidden="true"></div>
+        <p class="font-body font-light text-[12.5px] text-cocoasoft/75">ปัดซ้าย-ขวาเพื่อดูรูปอื่นนะ</p>
+      </div>
+    </section>
+
+    <!-- Editorial Divider -->
+    <div class="chapter-divider reveal" aria-hidden="true">
+      <span></span><i>✦</i><span></span>
+    </div>
+
+    <!-- 4) LOVE LETTER — LUXURY STATIONERY ENVELOPE -->
+    <section id="letter" class="editorial-section px-6">
+      <div class="max-w-md mx-auto text-center reveal">
+        <p class="section-script font-serif italic">A Letter For You</p>
+        <h3 class="section-title font-mali">จดหมายจากใจ</h3>
+        <p class="section-sub" id="envelopeHint">แตะที่ตราประทับเพื่อเปิดซองอ่านนะ 💌</p>
+      </div>
+
+      <div class="envelope-stage flex justify-center mt-14 reveal" style="--d:120ms">
+        <button id="envelope" class="envelope" type="button" aria-label="เปิดซองจดหมาย">
+          <span class="env-shadow"></span>
+          <span class="env-back"></span>
+          <span class="env-liner"></span>
+          <span class="env-paper">
+            <span class="env-paper-head font-serif italic">Dear <span data-name></span>,</span>
+            <span class="env-paper-lines"></span>
+          </span>
+          <span class="env-pocket-left"></span>
+          <span class="env-pocket-right"></span>
+          <span class="env-pocket-bottom"></span>
+          <span class="env-flap"></span>
+          <span class="env-seal">
+            <span class="seal-ring">
+              <i data-lucide="heart" class="w-[18px] h-[18px]"></i>
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <article id="letterCard" class="letter-card max-w-md mx-auto mt-10" hidden>
+        <div class="letter-inner">
+          <div class="flex items-center justify-between gap-2 border-b border-dusty/15 pb-4 mb-6">
+            <p class="font-mali font-semibold text-[16.5px] sm:text-[19px] text-rosedeep whitespace-nowrap">ถึง <span data-name></span>&nbsp;🤍</p>
+            <span class="font-serif italic text-[12px] sm:text-[13px] text-rosegold-ink whitespace-nowrap" data-birthday></span>
+          </div>
+
+          <p id="letterText" class="letter-text font-body font-light" aria-live="polite"></p>
+
+          <div id="letterSign" class="letter-sign mt-9 pt-5 border-t border-dusty/10 text-right opacity-0">
+            <p class="font-body font-light text-[14px] text-cocoasoft">รักเธอที่สุดเลย</p>
+            <p class="font-mali font-semibold text-[19px] text-dusty mt-1" data-from></p>
+          </div>
+
+          <div class="mt-4 text-center">
+            <button id="skipType" type="button" class="skip-btn font-body font-light">
+              อ่านข้อความทั้งหมดเลย
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Editorial Divider -->
+    <div class="chapter-divider reveal" aria-hidden="true">
+      <span></span><i>✦</i><span></span>
+    </div>
+
+    <!-- 5) WHY I LOVE YOU — LAYERED KEEPSAKE CARD DECK -->
+    <section id="reasons" class="editorial-section px-6">
+      <div class="max-w-md mx-auto text-center reveal">
+        <p class="section-script font-serif italic">Why I Love You</p>
+        <h3 class="section-title font-mali">เหตุผลที่รักเธอ</h3>
+        <p class="section-sub">แตะที่การ์ดเพื่อหยิบดูเหตุผลทีละใบนะ</p>
+      </div>
+
+      <div class="max-w-md mx-auto mt-12 reveal" style="--d:120ms">
+        <div class="reason-deck">
+          <span class="deck-back deck-back-2" aria-hidden="true"></span>
+          <span class="deck-back deck-back-1" aria-hidden="true"></span>
+
+          <button id="reasonCard" type="button" class="reason-card glass-card" aria-describedby="reasonText">
+            <span class="reason-badge font-serif italic" id="reasonBadge">Tap to reveal</span>
+            <span class="reason-heart" aria-hidden="true">
+              <i data-lucide="heart" class="w-7 h-7"></i>
+            </span>
+            <span id="reasonText" class="reason-text font-mali" aria-live="polite">
+              แตะตรงนี้ แล้วจะรู้ว่าทำไม 💌
+            </span>
+            <span class="reason-ornament" aria-hidden="true">✦</span>
+            <span id="burst" class="burst" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="mt-7 flex flex-col sm:flex-row items-center justify-between gap-4 px-1">
+          <div class="flex flex-col items-center sm:items-start gap-2">
+            <div id="reasonDots" class="reason-dots" aria-hidden="true"></div>
+            <p id="reasonCount" class="font-body font-light text-[13px] text-cocoasoft/85">ยังไม่ได้เปิดเลยสักใบ</p>
+          </div>
+          <button id="reasonBtn" type="button" class="soft-luxe-btn">
+            <i data-lucide="shuffle" class="w-4 h-4"></i>
+            <span>สุ่มการ์ดใบถัดไป</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Divider -->
+    <div class="chapter-divider reveal" aria-hidden="true">
+      <span></span><i>✦</i><span></span>
+    </div>
+
+    <!-- 6) BIRTHDAY CAKE — ARTISAN PATISSERIE MAKE A WISH -->
+    <section id="cake" class="editorial-section px-6">
+      <div class="max-w-md mx-auto text-center reveal">
+        <p class="section-script font-serif italic">Make A Wish</p>
+        <h3 class="section-title font-mali">อธิษฐานก่อนนะ</h3>
+        <p class="section-sub" id="cakeHint">หลับตาอธิษฐาน แล้วกดที่เทียนเพื่อเป่าเลย 🌬️</p>
+      </div>
+
+      <div class="glass-card cake-stage max-w-md mx-auto mt-12 pt-14 pb-10 px-6 flex flex-col items-center reveal" style="--d:120ms">
+        <!-- Warm Ambient Candlelight Aura -->
+        <div class="cake-glow" id="cakeGlow" aria-hidden="true"></div>
+
+        <div class="cake" id="cakeEl">
+          <!-- Interactive Candles -->
+          <div class="candles">
+            <button class="candle candle-1" type="button" aria-label="เป่าเทียนเล่มที่ 1">
+              <span class="candle-stick">
+                <span class="flame"><span class="flame-core"></span></span>
+                <span class="smoke smoke-a"></span>
+                <span class="smoke smoke-b"></span>
+              </span>
+            </button>
+            <button class="candle candle-2" type="button" aria-label="เป่าเทียนเล่มที่ 2">
+              <span class="candle-stick">
+                <span class="flame"><span class="flame-core"></span></span>
+                <span class="smoke smoke-a"></span>
+                <span class="smoke smoke-b"></span>
+              </span>
+            </button>
+            <button class="candle candle-3" type="button" aria-label="เป่าเทียนเล่มที่ 3">
+              <span class="candle-stick">
+                <span class="flame"><span class="flame-core"></span></span>
+                <span class="smoke smoke-a"></span>
+                <span class="smoke smoke-b"></span>
+              </span>
+            </button>
+          </div>
+
+          <!-- Artisan Dimensional SVG Cake + Pedestal -->
+          <svg class="cake-svg" viewBox="0 0 280 215" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="standGrad" x1="140" y1="168" x2="140" y2="210" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFFFFF"/>
+                <stop offset="0.55" stop-color="#F7ECE8"/>
+                <stop offset="1" stop-color="#E7D4CE"/>
+              </linearGradient>
+              <linearGradient id="bottomTier" x1="36" y1="95" x2="244" y2="176" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FCE4E8"/>
+                <stop offset="0.5" stop-color="#F5C4CE"/>
+                <stop offset="1" stop-color="#E7A5B4"/>
+              </linearGradient>
+              <linearGradient id="topTier" x1="68" y1="30" x2="212" y2="104" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFFDFB"/>
+                <stop offset="0.55" stop-color="#FCEEE6"/>
+                <stop offset="1" stop-color="#F3D9CC"/>
+              </linearGradient>
+              <linearGradient id="berryIcing" x1="140" y1="22" x2="140" y2="62" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#F7B7C5"/>
+                <stop offset="1" stop-color="#E08AA0"/>
+              </linearGradient>
+              <linearGradient id="creamIcing" x1="140" y1="90" x2="140" y2="132" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFFFFF"/>
+                <stop offset="1" stop-color="#FAEBE5"/>
+              </linearGradient>
+              <radialGradient id="strawGrad" cx="0.35" cy="0.3" r="0.7">
+                <stop stop-color="#F28598"/>
+                <stop offset="1" stop-color="#C84A64"/>
+              </radialGradient>
+              <filter id="softCakeShadow" x="-10%" y="-10%" width="120%" height="130%">
+                <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#A4465F" flood-opacity="0.16"/>
+              </filter>
+            </defs>
+
+            <!-- Soft Table Shadow -->
+            <ellipse cx="140" cy="204" rx="108" ry="9" fill="#B97A88" fill-opacity="0.18"/>
+
+            <!-- Ceramic Cake Pedestal Stand -->
+            <path d="M118 182 C118 192, 102 197, 88 202 L192 202 C178 197, 162 192, 162 182 Z" fill="url(#standGrad)"/>
+            <ellipse cx="140" cy="202" rx="54" ry="6" fill="#EBDAD4"/>
+            <ellipse cx="140" cy="175" rx="124" ry="15" fill="url(#standGrad)" filter="url(#softCakeShadow)"/>
+            <ellipse cx="140" cy="173" rx="116" ry="11" fill="#FFFDFB"/>
+            <ellipse cx="140" cy="173" rx="102" ry="8" fill="#F8ECE7" fill-opacity="0.65"/>
+
+            <!-- Bottom Tier -->
+            <path d="M44 102 C44 96, 52 93, 140 93 C228 93, 236 96, 236 102 L236 164 C236 172, 193 177, 140 177 C87 177, 44 172, 44 164 Z" fill="url(#bottomTier)"/>
+            <!-- Bottom Tier Highlight -->
+            <path d="M56 112 L56 160 C56 162, 65 164, 70 164 L70 112 Z" fill="#FFFFFF" fill-opacity="0.22"/>
+            <!-- Bottom Tier White Ganache Drips -->
+            <path d="M44 102 C44 94, 88 90, 140 90 C192 90, 236 94, 236 102 L236 115 C231 119, 224 119, 222 112 C220 107, 213 108, 211 117 C209 125, 200 126, 197 116 C195 109, 187 109, 184 120 C181 131, 171 131, 168 118 C166 110, 157 110, 154 123 C151 134, 140 135, 137 121 C134 110, 124 110, 121 124 C118 133, 108 133, 105 119 C103 110, 94 110, 91 121 C88 128, 79 128, 76 117 C74 110, 66 110, 63 118 C60 124, 51 123, 49 115 C47 111, 44 112, 44 108 Z" fill="url(#creamIcing)"/>
+            <!-- Bottom Tier Gold & Pearl Dots -->
+            <circle cx="72" cy="148" r="2.6" fill="#FFFDFB" fill-opacity="0.9"/>
+            <circle cx="102" cy="156" r="2.2" fill="#E8B88A"/>
+            <circle cx="134" cy="147" r="2.8" fill="#FFFDFB" fill-opacity="0.92"/>
+            <circle cx="166" cy="157" r="2.2" fill="#E8B88A"/>
+            <circle cx="198" cy="146" r="2.6" fill="#FFFDFB" fill-opacity="0.9"/>
+            <circle cx="218" cy="154" r="2" fill="#E8B88A"/>
+            <circle cx="88" cy="139" r="1.8" fill="#D4728C" fill-opacity="0.55"/>
+            <circle cx="182" cy="140" r="1.8" fill="#D4728C" fill-opacity="0.55"/>
+
+            <!-- Piped Cream Pearls Along Bottom Rim -->
+            <g fill="#FFFDFB">
+              <circle cx="52" cy="166" r="6"/>
+              <circle cx="65" cy="169" r="6"/>
+              <circle cx="79" cy="171" r="6"/>
+              <circle cx="94" cy="173" r="6"/>
+              <circle cx="109" cy="174" r="6"/>
+              <circle cx="124" cy="175" r="6"/>
+              <circle cx="140" cy="175" r="6.2"/>
+              <circle cx="156" cy="175" r="6"/>
+              <circle cx="171" cy="174" r="6"/>
+              <circle cx="186" cy="173" r="6"/>
+              <circle cx="201" cy="171" r="6"/>
+              <circle cx="215" cy="169" r="6"/>
+              <circle cx="228" cy="166" r="6"/>
+            </g>
+
+            <!-- Top Tier -->
+            <path d="M74 36 C74 29, 103 25, 140 25 C177 25, 206 29, 206 36 L206 94 C206 101, 177 105, 140 105 C103 105, 74 101, 74 94 Z" fill="url(#topTier)"/>
+            <!-- Top Tier Soft Specular Highlight -->
+            <path d="M84 44 L84 92 C84 93, 92 95, 96 95 L96 44 Z" fill="#FFFFFF" fill-opacity="0.45"/>
+
+            <!-- Top Tier Rose-Berry Glaze & Drips -->
+            <path d="M74 35 C74 27, 104 23, 140 23 C176 23, 206 27, 206 35 L206 47 C202 51, 196 51, 194 45 C192 40, 185 41, 183 51 C181 59, 173 60, 170 49 C168 42, 161 42, 158 55 C155 64, 146 65, 143 52 C140 43, 132 43, 129 56 C126 64, 118 63, 115 50 C113 42, 105 42, 102 53 C99 59, 92 59, 89 48 C87 42, 81 43, 78 49 C76 52, 74 50, 74 46 Z" fill="url(#berryIcing)"/>
+            <!-- Top Surface Ellipse -->
+            <ellipse cx="140" cy="33" rx="65" ry="11" fill="#FBCAD4"/>
+            <ellipse cx="140" cy="32" rx="58" ry="8.5" fill="#FDE0E6" fill-opacity="0.7"/>
+
+            <!-- Piped Rosettes Between Tiers -->
+            <g fill="#FFF7F4" stroke="#F0D0D8" stroke-width="0.7">
+              <circle cx="80" cy="96" r="5.5"/>
+              <circle cx="92" cy="99" r="5.5"/>
+              <circle cx="105" cy="101" r="5.5"/>
+              <circle cx="119" cy="102" r="5.5"/>
+              <circle cx="133" cy="103" r="5.5"/>
+              <circle cx="147" cy="103" r="5.5"/>
+              <circle cx="161" cy="102" r="5.5"/>
+              <circle cx="175" cy="101" r="5.5"/>
+              <circle cx="188" cy="99" r="5.5"/>
+              <circle cx="200" cy="96" r="5.5"/>
+            </g>
+
+            <!-- Cute Berries & Mint Touches on Top -->
+            <g>
+              <!-- Left Strawberry -->
+              <path d="M90 28 C85 28, 84 20, 90 15 C96 20, 95 28, 90 28 Z" fill="url(#strawGrad)"/>
+              <path d="M87 17 C89 15, 91 15, 93 17" stroke="#85A98F" stroke-width="2" stroke-linecap="round"/>
+              <!-- Right Strawberry -->
+              <path d="M190 28 C185 28, 184 20, 190 15 C196 20, 195 28, 190 28 Z" fill="url(#strawGrad)"/>
+              <path d="M187 17 C189 15, 191 15, 193 17" stroke="#85A98F" stroke-width="2" stroke-linecap="round"/>
+              <!-- Tiny Cream Swirls -->
+              <circle cx="108" cy="30" r="4" fill="#FFFDFB"/>
+              <circle cx="172" cy="30" r="4" fill="#FFFDFB"/>
+              <circle cx="140" cy="38" r="3" fill="#FFFDFB"/>
+              <!-- Subtle Golden Pearls on Top Tier -->
+              <circle cx="96" cy="74" r="2" fill="#E29578" fill-opacity="0.75"/>
+              <circle cx="140" cy="79" r="2.2" fill="#D4728C" fill-opacity="0.65"/>
+              <circle cx="182" cy="73" r="2" fill="#E29578" fill-opacity="0.75"/>
+            </g>
+          </svg>
+        </div>
+
+        <button id="blowBtn" type="button" class="luxe-btn mt-9">
+          <span class="luxe-btn-sheen" aria-hidden="true"></span>
+          <i data-lucide="wind" class="w-[18px] h-[18px]"></i>
+          <span id="blowLabel">เป่าเทียน</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- FOOTER — QUIET EDITORIAL COLOPHON -->
+    <footer class="pt-20 pb-24 px-6 text-center reveal">
+      <div class="max-w-xs mx-auto">
+        <span class="footer-ornament" aria-hidden="true">♡</span>
+        <p class="font-serif italic text-[26px] text-rosegold-ink mt-4 leading-snug">
+          Happy Birthday,<br /><span class="font-mali not-italic font-semibold text-dusty text-[24px]" data-name></span>
+        </p>
+        <p class="font-body font-light text-[15px] text-cocoasoft mt-3 leading-relaxed">
+          ขอบคุณที่เกิดมาเป็นเธอนะ 🤍
+        </p>
+        <a href="#main" id="toTop" class="soft-luxe-btn mt-8">
+          <i data-lucide="arrow-up" class="w-4 h-4"></i>
+          <span>กลับขึ้นไปด้านบน</span>
+        </a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =========================================================
+       LIGHTBOX MODAL
+       ========================================================= -->
+  <div id="lightbox" class="modal" role="dialog" aria-modal="true" aria-label="ดูรูปแบบเต็ม" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="lightbox-card">
+      <button class="icon-btn absolute top-6 right-6 z-10" type="button" data-close aria-label="ปิด">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <div class="lightbox-photo">
+        <img id="lbImg" alt="" />
+      </div>
+      <div class="px-2 pt-5 pb-1">
+        <p id="lbDate" class="font-serif italic text-[14px] text-rosedeep"></p>
+        <p id="lbCaption" class="font-mali text-[18px] text-cocoa mt-1.5 leading-relaxed"></p>
+      </div>
+      <div class="flex items-center justify-between mt-4 pt-3 border-t border-dusty/10">
+        <button id="lbPrev" class="icon-btn" type="button" aria-label="รูปก่อนหน้า">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <span id="lbCount" class="font-serif italic text-[14px] text-cocoasoft/80"></span>
+        <button id="lbNext" class="icon-btn" type="button" aria-label="รูปถัดไป">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       WISH MODAL + SECRET COUPON
+       ========================================================= -->
+  <div id="wishModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="wishTitle" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="wish-card">
+      <button class="icon-btn absolute top-4 right-4" type="button" data-close aria-label="ปิด">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <div class="wish-badge font-serif italic">Wish Granted</div>
+      <div class="text-5xl mt-3">🎉</div>
+      <h4 id="wishTitle" class="font-mali font-semibold text-[24px] text-cocoa mt-3">เย้! สุขสันต์วันเกิดนะ</h4>
+      <p id="wishMessage" class="font-body font-light text-[16px] text-cocoasoft mt-2.5 leading-[1.85]"></p>
+
+      <button id="couponBtn" type="button" class="luxe-btn mt-7">
+        <span class="luxe-btn-sheen" aria-hidden="true"></span>
+        <i data-lucide="ticket" class="w-[18px] h-[18px]"></i>
+        <span>เปิดรับคูปองลับ</span>
+      </button>
+
+      <div id="coupon" class="coupon mt-7" hidden>
+        <div class="coupon-left">
+          <p class="font-serif italic text-[12px] tracking-wider text-rosedeep">Special Birthday Coupon</p>
+          <p id="couponTitle" class="font-mali font-bold text-[19px] text-cocoa mt-1.5 leading-snug"></p>
+          <p id="couponDetail" class="font-body font-light text-[14px] text-cocoasoft mt-1 leading-relaxed"></p>
+        </div>
+        <div class="coupon-right">
+          <i data-lucide="heart" class="w-5 h-5"></i>
+          <span class="font-body font-normal text-[10.5px] mt-1.5 tracking-wide">ใช้ได้ 1 ครั้ง</span>
+        </div>
+      </div>
+      <p id="couponNote" class="font-body font-light text-[13px] text-cocoasoft/80 mt-4 leading-relaxed" hidden></p>
+    </div>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
