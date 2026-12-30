@@ -38,7 +38,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="style.css?v=20261230v2" />
+  <link rel="stylesheet" href="style.css?v=20261230v3" />
 </head>
 
 <body class="font-body text-cocoa antialiased is-locked">
@@ -90,15 +90,15 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- =========================================================
-       1) INTRO OVERLAY — EDITORIAL KEEPSAKE LOCK SCREEN
+       1) INTRO OVERLAY — EDITORIAL KEEPSAKE PASSCODE LOCK
        ========================================================= -->
   <div id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle">
-    <div class="intro-frame">
+    <div class="intro-frame intro-passcode">
       <div class="intro-inner">
         <p class="intro-kicker font-serif italic">A Private Birthday Edition</p>
 
-        <!-- Tactile Luxury Ribbon Gift Box -->
-        <div class="gift-stage" aria-hidden="true">
+        <!-- Tactile Luxury Ribbon Gift Box with Lock Seal -->
+        <div class="gift-stage gift-stage-compact" aria-hidden="true">
           <div class="gift-halo"></div>
           <div class="gift" id="gift">
             <div class="gift-sparkles">
@@ -114,24 +114,54 @@
               </div>
             </div>
             <div class="gift-body">
+              <span class="gift-lock-badge" id="giftLockBadge">
+                <i data-lucide="lock" class="w-3.5 h-3.5 lock-closed"></i>
+                <i data-lucide="unlock" class="w-3.5 h-3.5 lock-open hidden"></i>
+              </span>
               <span class="gift-tag font-serif italic">for you</span>
             </div>
             <div class="gift-shadow"></div>
           </div>
         </div>
 
-        <h1 id="introTitle" class="font-mali font-semibold text-[22px] sm:text-[26px] text-cocoa mt-9 leading-snug tracking-tight">
+        <h1 id="introTitle" class="font-mali font-semibold text-[21px] sm:text-[24px] text-cocoa mt-4 leading-snug tracking-tight">
           สำหรับ <span class="text-dusty" data-name></span> <span class="whitespace-nowrap">โดยเฉพาะ ✨</span>
         </h1>
-        <p class="font-body font-light text-cocoasoft mt-3 text-[14.5px] leading-relaxed max-w-[260px] mx-auto">
-          เปิดเสียงเบาๆ ไว้ด้วยนะ<br />มีเรื่องราวเล็กๆ ซ่อนอยู่ในนี้
+        <p id="passcodeMsg" class="passcode-msg font-body font-light text-cocoasoft mt-1.5 text-[13.5px] leading-relaxed" aria-live="polite">
+          ใส่รหัสวันเกิด 4 หลักเพื่อเปิดของขวัญ 🎂
         </p>
 
-        <button id="openGiftBtn" type="button" class="luxe-btn mt-9">
-          <span class="luxe-btn-sheen" aria-hidden="true"></span>
-          <i data-lucide="gift" class="w-[18px] h-[18px]"></i>
-          <span>กดเปิดของขวัญ</span>
-        </button>
+        <!-- 4 Pearl Passcode Dots -->
+        <div id="passcodeDots" class="passcode-dots mt-5" aria-label="สถานะรหัสผ่าน 4 หลัก">
+          <span class="p-dot"></span>
+          <span class="p-dot"></span>
+          <span class="p-dot"></span>
+          <span class="p-dot"></span>
+        </div>
+
+        <!-- Minimalist Frosted Glass Keypad -->
+        <div class="keypad mt-5" role="group" aria-label="แป้นพิมพ์รหัสผ่าน">
+          <button type="button" class="key-btn" data-key="1">1</button>
+          <button type="button" class="key-btn" data-key="2">2</button>
+          <button type="button" class="key-btn" data-key="3">3</button>
+          <button type="button" class="key-btn" data-key="4">4</button>
+          <button type="button" class="key-btn" data-key="5">5</button>
+          <button type="button" class="key-btn" data-key="6">6</button>
+          <button type="button" class="key-btn" data-key="7">7</button>
+          <button type="button" class="key-btn" data-key="8">8</button>
+          <button type="button" class="key-btn" data-key="9">9</button>
+          <button type="button" class="key-btn key-fn" id="passHintBtn" aria-label="ดูคำใบ้รหัสผ่าน" title="ดูคำใบ้">
+            <i data-lucide="sparkles" class="w-[17px] h-[17px]"></i>
+          </button>
+          <button type="button" class="key-btn" data-key="0">0</button>
+          <button type="button" class="key-btn key-fn" id="passDelBtn" aria-label="ลบตัวเลข">
+            <i data-lucide="delete" class="w-[18px] h-[18px]"></i>
+          </button>
+        </div>
+
+        <p class="font-body font-light text-[11.5px] text-cocoasoft/70 mt-4">
+          เปิดเสียงเบาๆ ไว้ด้วยนะ จะได้ฟังเพลงไปด้วยกัน 🎵
+        </p>
       </div>
     </div>
   </div>
@@ -591,6 +621,6 @@
   <!-- Libraries -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script src="script.js?v=20261230v2"></script>
+  <script src="script.js?v=20261230v3"></script>
 </body>
 </html>
