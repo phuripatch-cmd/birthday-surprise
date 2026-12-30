@@ -118,6 +118,13 @@ const CONFIG = {
     detail: "พาไปกินบุฟเฟ่ต์ที่อยากกิน",
     note: "แคปหน้าจอเก็บไว้ แล้วยื่นให้เค้าได้ทุกเมื่อเลยนะ 📸",
   },
+
+  // ฉากปิดท้าย (ประทับตราทำสัญญา + การ์ดที่ระลึกให้กดเซฟ)
+  finale: {
+    promiseText: "ปีหน้าและปีต่อๆ ไป เราก็จะยังอยู่ฉลองวันเกิดด้วยกันแบบนี้อีกนะ",
+    defaultPhotoIndex: 5, // รูปเริ่มต้นบนการ์ด (0-5, 5 = รูปที่ 6 กระจกคู่)
+    sealLabel: "Promise Sealed",
+  },
 };
 /* ===================== จบส่วนที่แก้ไข ===================== */
 
@@ -586,13 +593,17 @@ const CONFIG = {
   const start = new Date(ay, am - 1, ad, 0, 0, 0);
   const pad = (n) => String(n).padStart(2, "0");
   const cDays = $("#cDays"), cHours = $("#cHours"), cMins = $("#cMins"), cSecs = $("#cSecs");
+  const keepsakeDaysEl = $("#keepsakeDays");
+  const getDaysTogether = () => Math.floor(Math.max(0, Date.now() - start.getTime()) / 86400000);
   const tick = () => {
     let diff = Math.max(0, Date.now() - start.getTime());
     const d = Math.floor(diff / 86400000); diff -= d * 86400000;
     const h = Math.floor(diff / 3600000); diff -= h * 3600000;
     const m = Math.floor(diff / 60000); diff -= m * 60000;
     const s = Math.floor(diff / 1000);
-    cDays.textContent = d.toLocaleString("en-US");
+    const formattedDays = d.toLocaleString("en-US");
+    cDays.textContent = formattedDays;
+    if (keepsakeDaysEl) keepsakeDaysEl.textContent = formattedDays;
     cHours.textContent = pad(h);
     cMins.textContent = pad(m);
     cSecs.textContent = pad(s);
@@ -911,6 +922,475 @@ const CONFIG = {
     $("#couponNote").hidden = false;
     e.currentTarget.hidden = true;
     fire({ particleCount: 75, spread: 84, startVelocity: 36, origin: { y: 0.55 } });
+  });
+
+  /* ---------- Grand Finale: Hold-to-Seal Promise + Keepsake Card ---------- */
+  const finCfg = CONFIG.finale || {};
+  const promiseText = finCfg.promiseText || "ปีหน้าและปีต่อๆ ไป เราก็จะยังอยู่ฉลองวันเกิดด้วยกันแบบนี้อีกนะ";
+  const sealLabel = finCfg.sealLabel || "Promise Sealed";
+  $("#promiseQuote").textContent = `“${promiseText}”`;
+  $("#keepsakePromise").textContent = `“${promiseText}”`;
+  $("#keepsakeCouponTitle").textContent = CONFIG.coupon.title;
+  $("#keepsakeCouponDetail").textContent = CONFIG.coupon.detail;
+
+  // Next upcoming anniversary countdown
+  const calcNextAnnivDays = () => {
+    const now = new Date();
+    const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let next = new Date(now.getFullYear(), am - 1, ad);
+    if (next <= todayMid) next = new Date(now.getFullYear() + 1, am - 1, ad);
+    return Math.round((next - todayMid) / 86400000);
+  };
+  const nextAnnivEl = $("#nextAnnivDays");
+  if (nextAnnivEl) nextAnnivEl.textContent = calcNextAnnivDays().toLocaleString("en-US");
+
+  const promiseBtn = $("#promiseBtn");
+  const sealProgress = $("#sealProgress");
+  const promiseStatus = $("#promiseStatus");
+  const promiseBurst = $("#promiseBurst");
+  const keepsakeWrap = $("#keepsakeWrap");
+  const keepsakeImg = $("#keepsakeImg");
+  const keepsakePicker = $("#keepsakePicker");
+  const keepsakeSealedDate = $("#keepsakeSealedDate");
+  const saveKeepsakeBtn = $("#saveKeepsakeBtn");
+
+  // Keepsake photo selector
+  let keepsakePhotoIdx = Math.min(
+    CONFIG.gallery.length - 1,
+    Math.max(0, Number(finCfg.defaultPhotoIndex ?? 5))
+  );
+  const pickerBtns = [];
+  const setKeepsakePhoto = (idx) => {
+    keepsakePhotoIdx = idx;
+    const item = CONFIG.gallery[idx];
+    if (!item || !keepsakeImg) return;
+    keepsakeImg.style.opacity = "0.2";
+    keepsakeImg.onload = () => (keepsakeImg.style.opacity = "1");
+    keepsakeImg.style.objectPosition = item.position || "center 50%";
+    loadImage(keepsakeImg, item, idx);
+    pickerBtns.forEach((b, i) => b.classList.toggle("is-active", i === idx));
+  };
+  CONFIG.gallery.forEach((item, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "kp-btn";
+    b.textContent = String(i + 1);
+    b.setAttribute("aria-label", `เลือกรูปที่ ${i + 1}`);
+    b.addEventListener("click", () => setKeepsakePhoto(i));
+    keepsakePicker?.appendChild(b);
+    pickerBtns.push(b);
+  });
+  setKeepsakePhoto(keepsakePhotoIdx);
+
+  // Hold-to-seal 1.8s physics
+  const CIRC = 2 * Math.PI * 52;
+  const HOLD_MS = reduceMotion ? 180 : 1800;
+  let promiseSealed = false;
+  let holding = false;
+  let holdVal = 0;
+  let lastFrame = 0;
+  let halfVibed = false;
+  let holdRaf = 0;
+  let sealedDateStr = "";
+
+  const formatThaiToday = () => {
+    try {
+      return new Intl.DateTimeFormat("th-TH-u-ca-gregory", { day: "numeric", month: "short", year: "numeric" }).format(new Date());
+    } catch (_) {
+      return CONFIG.birthdayText;
+    }
+  };
+
+  const setRing = (p) => {
+    const clamped = Math.min(1, Math.max(0, p));
+    sealProgress.style.opacity = clamped > 0.005 ? "1" : "0";
+    sealProgress.style.strokeDashoffset = String(CIRC * (1 - clamped));
+  };
+  setRing(0);
+
+  const emitPromiseBurst = () => {
+    if (reduceMotion || !promiseBurst) return;
+    const glyphs = ["❤", "♥", "✦", "♡", "✧"];
+    for (let i = 0; i < 16; i++) {
+      const h = document.createElement("i");
+      const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+      const dist = 62 + Math.random() * 58;
+      h.textContent = glyphs[i % glyphs.length];
+      h.style.setProperty("--dx", `${Math.cos(ang) * dist}px`);
+      h.style.setProperty("--dy", `${Math.sin(ang) * dist}px`);
+      h.style.setProperty("--s", `${12 + Math.random() * 11}px`);
+      h.style.setProperty("--rot", `${(Math.random() * 44 - 22).toFixed(0)}deg`);
+      if (i % 2) h.style.color = "#DF9278";
+      promiseBurst.appendChild(h);
+      setTimeout(() => h.remove(), 1050);
+    }
+  };
+
+  const completeSeal = () => {
+    promiseSealed = true;
+    holding = false;
+    holdVal = 1;
+    setRing(1);
+    promiseBtn.classList.remove("is-holding");
+    promiseBtn.classList.add("is-sealed");
+    $(".seal-ic-hold", promiseBtn)?.classList.add("hidden");
+    $(".seal-ic-done", promiseBtn)?.classList.remove("hidden");
+    promiseBtn.setAttribute("aria-label", "ประทับตราทำสัญญาเรียบร้อยแล้ว");
+
+    sealedDateStr = `${sealLabel} · ${formatThaiToday()}`;
+    if (keepsakeSealedDate) keepsakeSealedDate.textContent = sealedDateStr;
+    promiseStatus.textContent = "ประทับตราทำสัญญาเรียบร้อยแล้ว 🤍";
+    $("#finaleSub").textContent = "สัญญาถูกบันทึกไว้ในการ์ดที่ระลึกด้านล่างแล้วนะ ✨";
+
+    if (navigator.vibrate) navigator.vibrate([30, 50, 60]);
+    emitPromiseBurst();
+    fire({ particleCount: 95, spread: 95, startVelocity: 40, origin: originOf(promiseBtn) });
+
+    setTimeout(() => {
+      keepsakeWrap.hidden = false;
+      if (window.lucide) window.lucide.createIcons();
+      keepsakeWrap.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    }, reduceMotion ? 0 : 420);
+  };
+
+  const stepHold = (now) => {
+    if (promiseSealed) return;
+    const dt = lastFrame ? Math.min(80, now - lastFrame) : 16;
+    lastFrame = now;
+    if (holding) {
+      holdVal = Math.min(1, holdVal + dt / HOLD_MS);
+      setRing(holdVal);
+      const pct = Math.round(holdVal * 100);
+      promiseStatus.textContent = pct < 70
+        ? `กำลังประทับตราหัวใจ... ${pct}%`
+        : `ใกล้ครบแล้ว อย่าเพิ่งปล่อยนะ 💓 ${pct}%`;
+      if (!halfVibed && holdVal >= 0.5) {
+        halfVibed = true;
+        if (navigator.vibrate) navigator.vibrate(18);
+      }
+      if (holdVal >= 1) {
+        completeSeal();
+        return;
+      }
+      holdRaf = requestAnimationFrame(stepHold);
+    } else if (holdVal > 0) {
+      holdVal = Math.max(0, holdVal - dt / 420);
+      setRing(holdVal);
+      holdRaf = requestAnimationFrame(stepHold);
+    } else {
+      holdRaf = 0;
+    }
+  };
+
+  const beginHold = (e) => {
+    if (promiseSealed || holding) return;
+    if (e.type === "pointerdown" && e.button !== 0 && e.pointerType === "mouse") return;
+    holding = true;
+    halfVibed = false;
+    lastFrame = 0;
+    promiseBtn.classList.add("is-holding");
+    try { if (e.pointerId !== undefined) promiseBtn.setPointerCapture(e.pointerId); } catch (_) {}
+    cancelAnimationFrame(holdRaf);
+    holdRaf = requestAnimationFrame(stepHold);
+  };
+
+  const cancelHold = () => {
+    if (promiseSealed || !holding) return;
+    holding = false;
+    lastFrame = 0;
+    promiseBtn.classList.remove("is-holding");
+    if (holdVal < 1) {
+      promiseStatus.textContent = "แตะค้างไว้จนวงแหวนเต็ม 2 วินาทีนะ 🤍";
+      cancelAnimationFrame(holdRaf);
+      holdRaf = requestAnimationFrame(stepHold);
+    }
+  };
+
+  promiseBtn.addEventListener("pointerdown", beginHold);
+  promiseBtn.addEventListener("pointerup", cancelHold);
+  promiseBtn.addEventListener("pointercancel", cancelHold);
+  promiseBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+  promiseBtn.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+      e.preventDefault();
+      beginHold(e);
+    }
+  });
+  promiseBtn.addEventListener("keyup", (e) => {
+    if (e.key === "Enter" || e.key === " ") cancelHold();
+  });
+
+  /* ---------- High-Res 1080x1350 Keepsake Card PNG Generator ---------- */
+  const drawRoundRect = (ctx, x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  const wrapCanvasLines = (ctx, text, maxW) => {
+    const tokens = (window.Intl && Intl.Segmenter)
+      ? [...new Intl.Segmenter("th", { granularity: "word" }).segment(text)].map((s) => s.segment)
+      : text.split(/(\s+)/);
+    const lines = [];
+    let line = "";
+    for (const tok of tokens) {
+      const test = line + tok;
+      if (ctx.measureText(test).width > maxW && line.trim()) {
+        lines.push(line.trim());
+        line = tok.trimStart();
+      } else {
+        line = test;
+      }
+    }
+    if (line.trim()) lines.push(line.trim());
+    return lines;
+  };
+
+  const loadCanvasImage = (item) => new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const sources = [item.src, item.fallback].filter(Boolean);
+    let k = 0;
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      k++;
+      if (k < sources.length) img.src = sources[k];
+      else resolve(null);
+    };
+    img.src = sources[0];
+  });
+
+  const parseObjPos = (posStr = "center 50%") => {
+    const parts = posStr.trim().split(/\s+/);
+    const toRatio = (tok, fallback) => {
+      if (!tok) return fallback;
+      if (tok === "left" || tok === "top") return 0;
+      if (tok === "center") return 0.5;
+      if (tok === "right" || tok === "bottom") return 1;
+      if (tok.endsWith("%")) return Math.min(1, Math.max(0, parseFloat(tok) / 100));
+      return fallback;
+    };
+    return { x: toRatio(parts[0], 0.5), y: toRatio(parts[1], 0.5) };
+  };
+
+  const exportKeepsakePNG = async () => {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const W = 1080, H = 1350;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    // 1. Warm Cream-Blush Watercolor Mesh Backdrop
+    const baseGrad = ctx.createLinearGradient(0, 0, W, H);
+    baseGrad.addColorStop(0, "#FFFBF8");
+    baseGrad.addColorStop(0.5, "#FFF3EE");
+    baseGrad.addColorStop(1, "#FCECEF");
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const orbs = [
+      [W * 0.85, H * 0.14, 460, "rgba(253, 214, 222, 0.72)"],
+      [W * 0.14, H * 0.42, 420, "rgba(250, 218, 200, 0.62)"],
+      [W * 0.82, H * 0.86, 440, "rgba(244, 198, 212, 0.58)"],
+    ];
+    orbs.forEach(([ox, oy, rad, col]) => {
+      const g = ctx.createRadialGradient(ox, oy, 10, ox, oy, rad);
+      g.addColorStop(0, col);
+      g.addColorStop(1, "rgba(255, 249, 245, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    });
+
+    // 2. Editorial Frosted Double Frame
+    ctx.save();
+    ctx.shadowColor = "rgba(164, 70, 95, 0.14)";
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 18;
+    drawRoundRect(ctx, 56, 56, W - 112, H - 112, 44);
+    ctx.fillStyle = "rgba(255, 254, 253, 0.82)";
+    ctx.fill();
+    ctx.restore();
+
+    drawRoundRect(ctx, 56, 56, W - 112, H - 112, 44);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    drawRoundRect(ctx, 84, 84, W - 168, H - 168, 30);
+    ctx.strokeStyle = "rgba(212, 114, 140, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 3. Top Masthead
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#A4465F";
+    ctx.font = 'italic 500 28px "Playfair Display", Georgia, serif';
+    ctx.fillText(`Keepsake Edition   ·   ${CONFIG.birthdayText}`, W / 2, 150);
+
+    // 4. Tilted Polaroid Photo Frame
+    const item = CONFIG.gallery[keepsakePhotoIdx] || CONFIG.gallery[0];
+    const photo = await loadCanvasImage(item);
+    const pw = 454, ph = 568;
+    const fx = W / 2, fy = 492;
+
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(-0.024);
+
+    // Polaroid card shadow & white frame
+    ctx.save();
+    ctx.shadowColor = "rgba(102, 62, 64, 0.24)";
+    ctx.shadowBlur = 42;
+    ctx.shadowOffsetY = 20;
+    drawRoundRect(ctx, -pw / 2 - 22, -ph / 2 - 22, pw + 44, ph + 72, 12);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.restore();
+
+    // Clip and draw photo with object-fit: cover + focal position
+    ctx.save();
+    drawRoundRect(ctx, -pw / 2, -ph / 2, pw, ph, 6);
+    ctx.clip();
+    if (photo) {
+      const pos = parseObjPos(item.position);
+      const scale = Math.max(pw / photo.naturalWidth, ph / photo.naturalHeight);
+      const dw = photo.naturalWidth * scale;
+      const dh = photo.naturalHeight * scale;
+      const dx = -pw / 2 - (dw - pw) * pos.x;
+      const dy = -ph / 2 - (dh - ph) * pos.y;
+      try {
+        ctx.drawImage(photo, dx, dy, dw, dh);
+      } catch (_) {
+        ctx.fillStyle = "#FDE2E4";
+        ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+      }
+    } else {
+      ctx.fillStyle = "#FDE2E4";
+      ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+    }
+    ctx.restore();
+
+    // Embossed Wax Seal at Polaroid corner
+    const wx = pw / 2 + 8, wy = ph / 2 + 22;
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.rotate(0.18);
+    ctx.shadowColor = "rgba(138, 46, 72, 0.38)";
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 8;
+    const wg = ctx.createRadialGradient(-16, -16, 4, 0, 0, 56);
+    wg.addColorStop(0, "#ECA58C");
+    wg.addColorStop(0.6, "#C75B78");
+    wg.addColorStop(1, "#9A3B56");
+    ctx.beginPath();
+    ctx.arc(0, 0, 54, 0, Math.PI * 2);
+    ctx.fillStyle = wg;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 245, 248, 0.75)";
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = "#FFF7F9";
+    ctx.font = '600 28px sans-serif';
+    ctx.fillText("♥", 0, -2);
+    ctx.font = 'italic 500 17px "Playfair Display", Georgia, serif';
+    ctx.fillText("Sealed", 0, 22);
+    ctx.restore();
+
+    ctx.restore();
+
+    // 5. Display Greeting
+    ctx.fillStyle = "#A65242";
+    ctx.font = 'italic 500 42px "Playfair Display", Georgia, serif';
+    ctx.fillText("Happy Birthday,", W / 2, 862);
+
+    ctx.fillStyle = "#C8627E";
+    ctx.font = '700 64px "Mali", "Prompt", sans-serif';
+    ctx.fillText(CONFIG.partnerName, W / 2, 950);
+
+    // 6. Days Together Milestone Pill
+    const daysTxt = `${getDaysTogether().toLocaleString("en-US")} วันที่เราอยู่ด้วยกัน  ·  ตั้งแต่ ${CONFIG.anniversaryText}`;
+    ctx.font = '400 24px "Prompt", sans-serif';
+    const pillW = Math.min(W - 220, ctx.measureText(daysTxt).width + 64);
+    drawRoundRect(ctx, W / 2 - pillW / 2, 982, pillW, 52, 26);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(212, 114, 140, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#735B56";
+    ctx.fillText(daysTxt, W / 2, 1016);
+
+    // 7. Promise Quote
+    ctx.fillStyle = "#4A3531";
+    ctx.font = '300 26px "Prompt", sans-serif';
+    const qLines = wrapCanvasLines(ctx, `“${promiseText}”`, W - 260);
+    qLines.slice(0, 2).forEach((ln, idx) => {
+      ctx.fillText(ln, W / 2, 1080 + idx * 38);
+    });
+
+    // 8. Mini Birthday Coupon Strip
+    const cw = 640, ch = 88;
+    const cx = W / 2 - cw / 2, cy = 1122;
+    const cg = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
+    cg.addColorStop(0, "rgba(255, 243, 236, 0.92)");
+    cg.addColorStop(1, "rgba(253, 226, 228, 0.85)");
+    drawRoundRect(ctx, cx, cy, cw, ch, 20);
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = "rgba(186, 86, 112, 0.42)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "#A4465F";
+    ctx.font = '600 26px "Mali", "Prompt", sans-serif';
+    ctx.fillText(`🎫  ${CONFIG.coupon.title}`, W / 2, cy + 38);
+    ctx.fillStyle = "#735B56";
+    ctx.font = '300 22px "Prompt", sans-serif';
+    ctx.fillText(CONFIG.coupon.detail, W / 2, cy + 70);
+
+    // 9. Footer Seal Timestamp (cleanly inside inner editorial frame)
+    ctx.fillStyle = "#A65242";
+    ctx.font = 'italic 400 21px "Playfair Display", Georgia, serif';
+    ctx.fillText(sealedDateStr || `${sealLabel} · ${formatThaiToday()}`, W / 2, 1244);
+
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve({ blob, dataUrl: canvas.toDataURL("image/png") }), "image/png");
+    });
+  };
+
+  saveKeepsakeBtn?.addEventListener("click", async () => {
+    const labelSpan = $("span:last-child", saveKeepsakeBtn);
+    const orig = labelSpan?.textContent;
+    saveKeepsakeBtn.disabled = true;
+    if (labelSpan) labelSpan.textContent = "กำลังสร้างภาพความละเอียดสูง…";
+    try {
+      const { blob, dataUrl } = await exportKeepsakePNG();
+      const fileName = "birthday-keepsake.png";
+      const dlUrl = blob ? URL.createObjectURL(blob) : dataUrl;
+      const a = document.createElement("a");
+      a.href = dlUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (blob) setTimeout(() => URL.revokeObjectURL(dlUrl), 4000);
+      toast("บันทึกการ์ดที่ระลึกเรียบร้อยแล้วนะ 📸🤍");
+      fire({ particleCount: 50, spread: 75, startVelocity: 30, origin: originOf(saveKeepsakeBtn) });
+    } catch (_) {
+      toast("ขอโทษน้า สร้างรูปไม่สำเร็จ ลองแคปหน้าจอเก็บไว้แทนนะ 🤍");
+    } finally {
+      saveKeepsakeBtn.disabled = false;
+      if (labelSpan && orig) labelSpan.textContent = orig;
+    }
   });
 
   /* ---------- Smooth Scroll Reveal ---------- */
