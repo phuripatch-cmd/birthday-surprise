@@ -729,6 +729,169 @@ button { -webkit-tap-highlight-color: transparent; cursor: pointer; }
   50%      { transform: translateY(-8px) rotate(-1.5deg); }
 }
 
+/* ---------- Editorial Passcode Lock ---------- */
+.intro {
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+}
+.intro-passcode {
+  max-width: 23.25rem;
+  padding: 1.75rem 1.45rem 1.55rem;
+}
+.gift-stage-compact {
+  width: 140px;
+  height: 112px;
+  margin-top: 0.9rem;
+}
+.gift-stage-compact .gift-halo {
+  width: 130px;
+  height: 130px;
+}
+.gift-stage-compact .gift {
+  transform-origin: center center;
+  scale: 0.78;
+}
+.gift-lock-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 252, 249, 0.96);
+  color: var(--rosedeep);
+  box-shadow: 0 4px 12px rgba(138, 46, 72, 0.28);
+  transition: transform 0.45s var(--ease-spring), background 0.3s ease, color 0.3s ease;
+}
+.gift-lock-badge.is-unlocked {
+  background: linear-gradient(135deg, #F6C58F, #E29578);
+  color: #FFFFFF;
+  transform: translate(-50%, -50%) scale(1.18);
+}
+
+.passcode-msg {
+  min-height: 2.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.25s ease;
+}
+.passcode-msg.is-error {
+  color: #C44564;
+  font-weight: 400;
+}
+.passcode-msg.is-success {
+  color: var(--rosedeep);
+  font-weight: 500;
+}
+
+.passcode-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.95rem;
+}
+.p-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(212, 114, 140, 0.45);
+  background: rgba(255, 253, 251, 0.65);
+  box-shadow: inset 0 1px 2px rgba(164, 70, 95, 0.1);
+  transition:
+    transform 0.34s var(--ease-spring),
+    background 0.24s ease,
+    border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+.p-dot.is-filled {
+  background: linear-gradient(135deg, var(--rosegold), var(--dusty));
+  border-color: transparent;
+  transform: scale(1.18);
+  box-shadow: 0 4px 12px rgba(212, 114, 140, 0.46);
+}
+.passcode-dots.is-error .p-dot {
+  background: #D9536F;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(217, 83, 111, 0.45);
+}
+.passcode-dots.is-success .p-dot {
+  background: linear-gradient(135deg, #F2B880, #D97A92);
+  border-color: transparent;
+  transform: scale(1.28);
+  box-shadow: 0 0 16px rgba(226, 149, 120, 0.65);
+}
+
+.is-shaking {
+  animation: passcodeShake 0.46s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes passcodeShake {
+  0%, 100% { transform: translateX(0); }
+  18%      { transform: translateX(-9px); }
+  36%      { transform: translateX(8px); }
+  54%      { transform: translateX(-6px); }
+  72%      { transform: translateX(5px); }
+  88%      { transform: translateX(-2px); }
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  justify-content: center;
+  gap: 0.65rem 1.05rem;
+}
+.key-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(255, 245, 242, 0.62));
+  box-shadow:
+    0 10px 22px -12px rgba(164, 70, 95, 0.28),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  font-family: 'Playfair Display', 'Prompt', serif;
+  font-size: 1.32rem;
+  font-weight: 500;
+  color: var(--cocoa);
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    transform 0.24s var(--ease-spring),
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.24s ease;
+}
+.key-btn:hover {
+  background: linear-gradient(160deg, #FFFFFF, rgba(253, 226, 228, 0.72));
+  color: var(--rosedeep);
+  transform: translateY(-1.5px);
+  box-shadow: 0 14px 26px -12px rgba(164, 70, 95, 0.36);
+}
+.key-btn:active,
+.key-btn.is-pressed {
+  transform: scale(0.9);
+  background: linear-gradient(135deg, rgba(226, 149, 120, 0.24), rgba(212, 114, 140, 0.28));
+  color: var(--rosedeep);
+  box-shadow: 0 4px 10px -6px rgba(164, 70, 95, 0.35);
+}
+.key-fn {
+  background: rgba(255, 252, 250, 0.45);
+  color: var(--rosegold-ink);
+  box-shadow: 0 6px 16px -10px rgba(164, 70, 95, 0.2);
+}
+@media (max-height: 700px) {
+  .intro-passcode { padding: 1.25rem 1.2rem 1.15rem; }
+  .gift-stage-compact { height: 96px; margin-top: 0.4rem; }
+  .gift-stage-compact .gift { scale: 0.68; }
+  .keypad { grid-template-columns: repeat(3, 50px); gap: 0.5rem 0.9rem; }
+  .key-btn { width: 50px; height: 50px; font-size: 1.18rem; }
+}
+
 /* =====================================================================
    SCROLL REVEAL (BUTTERY SPRING DECELERATION)
    ===================================================================== */
