@@ -1207,6 +1207,19 @@ const CONFIG = {
     return { x: toRatio(parts[0], 0.5), y: toRatio(parts[1], 0.5) };
   };
 
+  // Explicit left-aligned manual centering (avoids iOS Safari/WebKit Thai textAlign="center" bug)
+  const drawCenteredText = (ctx, text, centerX, y, maxW) => {
+    ctx.textAlign = "left";
+    const measured = ctx.measureText(text).width;
+    const drawW = maxW ? Math.min(measured, maxW) : measured;
+    const x = Math.round(centerX - drawW / 2);
+    if (maxW && measured > maxW) {
+      ctx.fillText(text, x, y, maxW);
+    } else {
+      ctx.fillText(text, x, y);
+    }
+  };
+
   const exportKeepsakePNG = async () => {
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const W = 1080, H = 1350;
@@ -1257,10 +1270,9 @@ const CONFIG = {
     ctx.stroke();
 
     // 3. Top Masthead
-    ctx.textAlign = "center";
     ctx.fillStyle = "#A4465F";
     ctx.font = 'italic 500 28px "Playfair Display", Georgia, serif';
-    ctx.fillText(`Keepsake Edition   ·   ${CONFIG.birthdayText}`, W / 2, 150);
+    drawCenteredText(ctx, `Keepsake Edition   ·   ${CONFIG.birthdayText}`, W / 2, 150, W - 200);
 
     // 4. Tilted Polaroid Photo Frame
     const item = CONFIG.gallery[keepsakePhotoIdx] || CONFIG.gallery[0];
@@ -1327,9 +1339,9 @@ const CONFIG = {
     ctx.shadowColor = "transparent";
     ctx.fillStyle = "#FFF7F9";
     ctx.font = '600 28px sans-serif';
-    ctx.fillText("♥", 0, -2);
+    drawCenteredText(ctx, "♥", 0, -2);
     ctx.font = 'italic 500 17px "Playfair Display", Georgia, serif';
-    ctx.fillText("Sealed", 0, 22);
+    drawCenteredText(ctx, "Sealed", 0, 22);
     ctx.restore();
 
     ctx.restore();
@@ -1337,16 +1349,17 @@ const CONFIG = {
     // 5. Display Greeting
     ctx.fillStyle = "#A65242";
     ctx.font = 'italic 500 42px "Playfair Display", Georgia, serif';
-    ctx.fillText("Happy Birthday,", W / 2, 862);
+    drawCenteredText(ctx, "Happy Birthday,", W / 2, 862, W - 220);
 
     ctx.fillStyle = "#C8627E";
     ctx.font = '700 64px "Mali", "Prompt", sans-serif';
-    ctx.fillText(CONFIG.partnerName, W / 2, 950);
+    drawCenteredText(ctx, CONFIG.partnerName, W / 2, 950, W - 220);
 
     // 6. Days Together Milestone Pill
     const daysTxt = `${getDaysTogether().toLocaleString("en-US")} วันที่เราอยู่ด้วยกัน  ·  ตั้งแต่ ${CONFIG.anniversaryText}`;
-    ctx.font = '400 24px "Prompt", sans-serif';
-    const pillW = Math.min(W - 220, ctx.measureText(daysTxt).width + 64);
+    ctx.font = '400 23px "Prompt", sans-serif';
+    const maxPillTextW = W - 270;
+    const pillW = Math.min(W - 210, Math.min(ctx.measureText(daysTxt).width, maxPillTextW) + 64);
     drawRoundRect(ctx, W / 2 - pillW / 2, 982, pillW, 52, 26);
     ctx.fillStyle = "rgba(255, 255, 255, 0.84)";
     ctx.fill();
@@ -1354,19 +1367,19 @@ const CONFIG = {
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = "#735B56";
-    ctx.fillText(daysTxt, W / 2, 1016);
+    drawCenteredText(ctx, daysTxt, W / 2, 1016, maxPillTextW);
 
     // 7. Promise Quote
     ctx.fillStyle = "#4A3531";
-    ctx.font = '300 26px "Prompt", sans-serif';
-    const qLines = wrapCanvasLines(ctx, `“${promiseText}”`, W - 260);
+    ctx.font = '300 25px "Prompt", sans-serif';
+    const qLines = wrapCanvasLines(ctx, `“${promiseText}”`, W - 270);
     qLines.slice(0, 2).forEach((ln, idx) => {
-      ctx.fillText(ln, W / 2, 1080 + idx * 38);
+      drawCenteredText(ctx, ln, W / 2, 1078 + idx * 38, W - 240);
     });
 
     // 8. Mini Birthday Coupon Strip
     const cw = 640, ch = 88;
-    const cx = W / 2 - cw / 2, cy = 1122;
+    const cx = W / 2 - cw / 2, cy = 1126;
     const cg = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
     cg.addColorStop(0, "rgba(255, 243, 236, 0.92)");
     cg.addColorStop(1, "rgba(253, 226, 228, 0.85)");
@@ -1382,15 +1395,15 @@ const CONFIG = {
 
     ctx.fillStyle = "#A4465F";
     ctx.font = '600 26px "Mali", "Prompt", sans-serif';
-    ctx.fillText(`🎫  ${CONFIG.coupon.title}`, W / 2, cy + 38);
+    drawCenteredText(ctx, `🎫  ${CONFIG.coupon.title}`, W / 2, cy + 38, cw - 48);
     ctx.fillStyle = "#735B56";
     ctx.font = '300 22px "Prompt", sans-serif';
-    ctx.fillText(CONFIG.coupon.detail, W / 2, cy + 70);
+    drawCenteredText(ctx, CONFIG.coupon.detail, W / 2, cy + 70, cw - 48);
 
     // 9. Footer Seal Timestamp (cleanly inside inner editorial frame)
     ctx.fillStyle = "#A65242";
     ctx.font = 'italic 400 21px "Playfair Display", Georgia, serif';
-    ctx.fillText(sealedDateStr || `${sealLabel} · ${formatThaiToday()}`, W / 2, 1244);
+    drawCenteredText(ctx, sealedDateStr || `${sealLabel} · ${formatThaiToday()}`, W / 2, 1244, W - 240);
 
     const dataUrl = canvas.toDataURL("image/png");
     const blob = await new Promise((resolve) => {
