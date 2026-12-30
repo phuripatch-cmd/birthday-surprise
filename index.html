@@ -59,12 +59,32 @@
   <div id="ytPlayerWrap" class="yt-wrap" aria-hidden="true"><div id="ytPlayer"></div></div>
   <audio id="bgm" loop preload="none"></audio>
 
-  <!-- ===== Floating Music Control ===== -->
-  <button id="musicBtn" class="music-btn glass-pill" type="button" aria-label="เปิดเพลง" hidden>
-    <span class="music-icon-play"><i data-lucide="music"></i></span>
-    <span class="music-icon-pause hidden"><i data-lucide="pause"></i></span>
-    <span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-  </button>
+  <!-- ===== Floating Music & Volume Control ===== -->
+  <div id="musicDock" class="music-dock" hidden>
+    <div class="music-pill glass-pill">
+      <button id="musicBtn" class="music-btn" type="button" aria-label="เปิดเพลง">
+        <span class="music-icon-play"><i data-lucide="music"></i></span>
+        <span class="music-icon-pause hidden"><i data-lucide="pause"></i></span>
+        <span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+      <span class="music-sep" aria-hidden="true"></span>
+      <button id="volToggleBtn" class="vol-toggle-btn" type="button" aria-label="ปรับระดับเสียง" aria-expanded="false" aria-controls="volPopover">
+        <span class="vol-ic-high"><i data-lucide="volume-2"></i></span>
+        <span class="vol-ic-low hidden"><i data-lucide="volume-1"></i></span>
+        <span class="vol-ic-mute hidden"><i data-lucide="volume-x"></i></span>
+      </button>
+    </div>
+
+    <div id="volPopover" class="vol-popover glass-pill" role="region" aria-label="ปรับระดับเสียงเพลง" hidden>
+      <button id="muteBtn" class="vol-mute-btn" type="button" aria-label="ปิดเสียง">
+        <span class="vol-ic-high"><i data-lucide="volume-2"></i></span>
+        <span class="vol-ic-low hidden"><i data-lucide="volume-1"></i></span>
+        <span class="vol-ic-mute hidden"><i data-lucide="volume-x"></i></span>
+      </button>
+      <input id="volumeSlider" class="vol-slider" type="range" min="0" max="100" step="1" value="70" aria-label="ระดับเสียง" />
+      <span id="volValue" class="vol-value">70%</span>
+    </div>
+  </div>
 
   <!-- ===== Toast Notification ===== -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
