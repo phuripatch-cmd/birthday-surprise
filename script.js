@@ -516,6 +516,8 @@ const CONFIG = {
     // Start music synchronously inside trusted user gesture!
     playMusic(true);
     musicDock.hidden = false;
+    const rp = $("#readProgress");
+    if (rp) rp.hidden = false;
 
     setTimeout(() => {
       giftEl.classList.add("is-open");
@@ -972,6 +974,8 @@ const CONFIG = {
     cakeStage.classList.add("is-out");
     blowLabel.textContent = "จุดเทียนใหม่";
     $("#cakeHint").textContent = "เย้! เป่าเทียนแล้ว ขอให้สมหวังทุกอย่างนะ 🎉";
+    const finaleCue = $("#finaleCue");
+    if (finaleCue) finaleCue.hidden = false;
 
     if (lightsDimmed) {
       // Let smoke curl in the candlelight dark briefly, then turn room lights back on with confetti!
@@ -1719,6 +1723,25 @@ const CONFIG = {
       if (labelSpan && orig) labelSpan.textContent = orig;
     }
   });
+
+  /* ---------- Subtle Reading Progress Bar ---------- */
+  const readProgress = $("#readProgress");
+  const readProgressFill = $("#readProgressFill");
+  if (readProgress && readProgressFill) {
+    let pRaf = 0;
+    const syncProgress = () => {
+      pRaf = 0;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      readProgressFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+    const onScroll = () => {
+      if (!pRaf) pRaf = requestAnimationFrame(syncProgress);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    syncProgress();
+  }
 
   /* ---------- Smooth Scroll Reveal ---------- */
   const revealEls = $$(".reveal");
