@@ -183,6 +183,8 @@ const CONFIG = {
   let seekLock = 0;
   let currentVol = Math.min(100, Math.max(0, Number(ytCfg?.volume ?? 70)));
   let lastNonZeroVol = currentVol > 0 ? currentVol : 70;
+  let ytMuted = false;
+  let draggingSlider = false;
 
   const updateVolumeUI = (v) => {
     volumeSlider.value = String(v);
@@ -199,22 +201,36 @@ const CONFIG = {
     muteBtn.setAttribute("aria-label", isMute ? "เปิดเสียง" : "ปิดเสียง");
   };
 
-  const applyVolume = (vol) => {
-    const v = Math.round(Math.min(100, Math.max(0, Number(vol) || 0)));
-    currentVol = v;
-    if (v > 0) lastNonZeroVol = v;
-    updateVolumeUI(v);
+  const syncPlayerVolume = (v, forceUnmute = false) => {
     if (useYT && ytReady && ytPlayer) {
-      if (v === 0) {
-        ytPlayer.mute();
-      } else {
-        ytPlayer.unMute();
-        ytPlayer.setVolume(v);
-      }
+      try {
+        if (v === 0) {
+          ytPlayer.setVolume(0);
+          if (!ytMuted) {
+            ytPlayer.mute();
+            ytMuted = true;
+          }
+        } else {
+          const currentlyMuted = ytMuted || (typeof ytPlayer.isMuted === "function" && ytPlayer.isMuted());
+          if (currentlyMuted || forceUnmute) {
+            ytPlayer.unMute();
+            ytMuted = false;
+          }
+          ytPlayer.setVolume(v);
+        }
+      } catch (_) { /* player not ready */ }
     } else if (!useYT) {
       audio.muted = v === 0;
       audio.volume = v / 100;
     }
+  };
+
+  const applyVolume = (vol, forceUnmute = false) => {
+    const v = Math.round(Math.min(100, Math.max(0, Number(vol) || 0)));
+    currentVol = v;
+    if (v > 0) lastNonZeroVol = v;
+    updateVolumeUI(v);
+    syncPlayerVolume(v, forceUnmute);
   };
   updateVolumeUI(currentVol);
 
@@ -226,10 +242,24 @@ const CONFIG = {
     e.stopPropagation();
     setVolPopoverOpen(volPopover.hidden);
   });
+  volPopover.addEventListener("click", (e) => e.stopPropagation());
+  volumeSlider.addEventListener("pointerdown", () => { draggingSlider = true; });
+  window.addEventListener("pointerup", () => {
+    if (draggingSlider) {
+      setTimeout(() => { draggingSlider = false; }, 60);
+      syncPlayerVolume(currentVol);
+    }
+  });
   volumeSlider.addEventListener("input", (e) => applyVolume(e.target.value));
-  muteBtn.addEventListener("click", () => applyVolume(currentVol === 0 ? lastNonZeroVol : 0));
+  volumeSlider.addEventListener("change", (e) => applyVolume(e.target.value));
+  muteBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    applyVolume(currentVol === 0 ? lastNonZeroVol : 0, true);
+  });
   document.addEventListener("click", (e) => {
-    if (!volPopover.hidden && !musicDock.contains(e.target)) setVolPopoverOpen(false);
+    if (!volPopover.hidden && !draggingSlider && !musicDock.contains(e.target)) {
+      setVolPopoverOpen(false);
+    }
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !volPopover.hidden) {
@@ -293,17 +323,16 @@ const CONFIG = {
         vars.origin = window.location.origin;
       }
       ytPlayer = new window.YT.Player("ytPlayer", {
-        height: "1",
-        width: "1",
+        height: "135",
+        width: "240",
         videoId: ytCfg.videoId,
         playerVars: vars,
         events: {
           onReady: (e) => {
             ytReady = true;
-            applyVolume(currentVol);
+            syncPlayerVolume(currentVol, currentVol > 0);
             if (wantPlay) {
               seekLock = Date.now() + 1200;
-              e.target.seekTo(hStart, true);
               e.target.playVideo();
             }
           },
@@ -311,6 +340,13 @@ const CONFIG = {
             const S = window.YT.PlayerState;
             if (e.data === S.PLAYING) {
               setMusicUI(true);
+              syncPlayerVolume(currentVol);
+              const t = e.target.getCurrentTime ? e.target.getCurrentTime() : hStart;
+              const hEnd = Number(ytCfg.hookEnd) || 0;
+              if (t < hStart - 1.2 || (hEnd > hStart && t >= hEnd)) {
+                seekLock = Date.now() + 1200;
+                e.target.seekTo(hStart, true);
+              }
               startHookLoop();
             } else if (e.data === S.PAUSED) {
               setMusicUI(false);
@@ -362,13 +398,14 @@ const CONFIG = {
       if (ytReady && ytPlayer) {
         const hStart = Number(ytCfg.hookStart) || 0;
         const hEnd = Number(ytCfg.hookEnd) || 0;
+        const st = typeof ytPlayer.getPlayerState === "function" ? ytPlayer.getPlayerState() : -1;
         const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
-        applyVolume(currentVol);
-        ytPlayer.playVideo();
-        if (fromHookStart || cur < hStart - 0.5 || (hEnd > hStart && cur >= hEnd - 0.5)) {
+        syncPlayerVolume(currentVol, currentVol > 0);
+        if (st !== -1 && (fromHookStart || cur < hStart - 0.5 || (hEnd > hStart && cur >= hEnd - 0.5))) {
           seekLock = Date.now() + 1200;
           ytPlayer.seekTo(hStart, true);
         }
+        ytPlayer.playVideo();
       }
       return Promise.resolve(true);
     }
